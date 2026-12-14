@@ -11,3 +11,4 @@ scripts/.tmp/
 docs/evidence/tmp/
 *.log
 __pycache__/
+docs/evidence/tmp-*.out

@@ -39,7 +39,8 @@ const sqlDuration = new client.Histogram({
 // sinon une serie par id et explosion de la cardinalite
 function routeLabel(req) {
   if (req.route && req.route.path) {
-    const route = `${req.baseUrl || ''}${req.route.path}`;
+    const base = (req.res && req.res.locals.baseUrl) || req.baseUrl || '';
+    const route = `${base}${req.route.path}`;
     // "/api/products/" (route "/" d'un routeur monte) devient "/api/products"
     return route.length > 1 && route.endsWith('/') ? route.slice(0, -1) : route;
   }

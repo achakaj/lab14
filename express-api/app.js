@@ -15,6 +15,13 @@ const { logger, requestLogger } = require('./src/observability/logger');
 // une seule source de verite pour la doc : openapi.yaml
 const spec = yaml.load(fs.readFileSync(path.join(__dirname, 'openapi.yaml'), 'utf8'));
 
+// memorise le prefixe de montage (/api/products...) : Express le remet a vide quand
+// une erreur sort du routeur, et le label route deviendrait "/error" au lieu de "/api/debug/error"
+function keepBaseUrl(req, res, next) {
+  res.locals.baseUrl = req.baseUrl;
+  next();
+}
+
 function createApp({
   repo = mysqlRepository(),
   apiKey,
@@ -40,10 +47,10 @@ function createApp({
   // tout le reste de /api/** est protege par la cle API
   const getKey = apiKey !== undefined ? () => apiKey : undefined;
   app.use('/api', apiKeyAuth(getKey));
-  app.use('/api/products', productRouter(repo));
-  app.use('/api/stats', statsRouter());
+  app.use('/api/products', keepBaseUrl, productRouter(repo));
+  app.use('/api/stats', keepBaseUrl, statsRouter());
   if (debugEndpoints) {
-    app.use('/api/debug', debugRouter());
+    app.use('/api/debug', keepBaseUrl, debugRouter());
   }
 
   app.use('/api', (req, res) => res.status(404).json({ status: 404, message: 'Not found' }));

@@ -1,0 +1,24 @@
+time="2026-12-14T09:01:28Z" level=warning msg="Insufficient VUs, reached 30 active VUs and cannot initialize more" executor=constant-arrival-rate scenario=spring_ok
+
+
+  █ TOTAL RESULTS 
+
+    HTTP
+    http_req_duration..............: avg=97.62ms min=147.15µs med=41.44ms max=13.2s  p(90)=125.26ms p(95)=190.6ms 
+      { expected_response:true }...: avg=91.02ms min=147.15µs med=42.11ms max=9.8s   p(90)=126.79ms p(95)=194.22ms
+    http_req_failed................: 14.30% 1436 out of 10040
+    http_reqs......................: 10040  20.932241/s
+
+    EXECUTION
+    dropped_iterations.............: 43     0.08965/s
+    iteration_duration.............: avg=99.05ms min=4.31ms   med=42.54ms max=13.25s p(90)=127.6ms  p(95)=193.07ms
+    iterations.....................: 10040  20.932241/s
+    vus............................: 0      min=0             max=39
+    vus_max........................: 65     min=31            max=65
+
+    NETWORK
+    data_received..................: 3.6 MB 7.5 kB/s
+    data_sent......................: 1.7 MB 3.6 kB/s
+
+
+

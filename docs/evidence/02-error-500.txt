@@ -1,0 +1,86 @@
+
+==== Scenario 2 : erreurs 500 + trafic normal pendant 8m (2026-12-14T08:55:43Z) ====
+
+==== Logs d'erreur dans Loki (30 s apres le debut) ====
+  -> Node : {compose_service="nodejs-backend"} | json | status="500"
+{compose_service="nodejs-backend",container_name="nodejs-backend",level="error"} {"level":"error","time":"2026-12-14T08:56:13.080Z","service":"nodejs-backend","trace_id":"b648e90a3eb73a3c8d7efa0bd7d00cc8","span_id":"a5b3a85896ff1850","trace_flags":"01","msg":"request","method":"GET","route":"/error","path":"/api/debug/error","status":500,"duration_ms":10.21,"request_id":"67bfe710-510b-46ce-a325-7522115aea4e"}
+{compose_service="nodejs-backend",container_name="nodejs-backend",level="error"} {"level":"error","time":"2026-12-14T08:56:12.128Z","service":"nodejs-backend","trace_id":"377f812abc631e492fb9e949e176a8e5","span_id":"0dcee3feaf8fb200","trace_flags":"01","msg":"request","method":"GET","route":"/error","path":"/api/debug/error","status":500,"duration_ms":18.98,"request_id":"b48f4bcb-095f-46cb-9bf8-7b6e17177618"}
+  -> Laravel : {compose_service="laravel-backend"} | json | status="500"
+{compose_service="laravel-backend",container_name="laravel-backend",level="error"} {"@timestamp":"2026-12-14T08:56:12.058+00:00","level":"error","service":"laravel-backend","message":"request","method":"GET","route":"/api/debug/error","path":"/api/debug/error","status":500,"duration_ms":3.48,"request_id":"2253669e-75fe-4c8c-9f6e-a7373218ac95"}
+{compose_service="laravel-backend",container_name="laravel-backend",level="error"} {"@timestamp":"2026-12-14T08:56:13.161+00:00","level":"error","service":"laravel-backend","message":"request","method":"GET","route":"/api/debug/error","path":"/api/debug/error","status":500,"duration_ms":38.77,"request_id":"408d266d-9eae-478c-98fc-e7243bfcaf65"}
+  -> Spring : {compose_service="spring-backend"} |= "NullPointerException"
+{compose_service="spring-backend",container_name="spring-backend",level="error"} {"@timestamp":"2026-12-14T08:56:20.090600516Z","log":{"level":"ERROR","logger":"org.apache.catalina.core.ContainerBase.[Tomcat].[localhost].[/].[dispatcherServlet]"},"process":{"pid":1,"thread":{"name":"http-nio-8080-exec-14"}},"service":{"name":"product-api-spring","version":"1.0","node":{}},"message":"Servlet.servic
+
+==== Prometheus : 5xx par seconde et part d'erreurs ====
+{__name__="app:http_errors_5xx:rate5m",app="spring"} => 0
+{__name__="app:http_errors_5xx:rate5m",app="node"} => 0.0645386366680059
+{__name__="app:http_errors_5xx:rate5m",app="laravel"} => 0.05480104239751428
+{__name__="app:http_error_ratio:rate5m",app="node"} => 0
+{__name__="app:http_error_ratio:rate5m",app="laravel"} => 0
+
+==== Attente de HighErrorRate en firing (for: 5m) ====
+  -> HighErrorRate : pending (60s)
+  -> HighErrorRate : pending (120s)
+  -> HighErrorRate : pending (180s)
+  -> HighErrorRate : pending (240s)
+  -> HighErrorRate : firing apres 250s
+
+==== HighErrorRate en firing (2026-12-14T09:02:10Z) ====
+  -> Part d'erreurs au moment du declenchement :
+{__name__="app:http_error_ratio:rate5m",app="node"} => 0.14313919052319843
+{__name__="app:http_error_ratio:rate5m",app="laravel"} => 0.1429275505174963
+{__name__="app:http_error_ratio:rate5m",app="spring"} => 0.14456630109670987
+
+==== Alertes Prometheus ====
+firing   HighErrorRate   app=node     job=-            activeAt=2026-12-14T08:56:19.593644432Z value=1.4313919052319843e-01
+firing   HighErrorRate   app=laravel  job=-            activeAt=2026-12-14T08:56:19.593644432Z value=1.429275505174963e-01
+firing   HighErrorRate   app=spring   job=-            activeAt=2026-12-14T08:56:29.593644432Z value=1.4456630109670987e-01
+
+==== Alertes Alertmanager ====
+active     HighErrorRate   app=laravel  job=-            startsAt=2026-12-14T09:01:19.593Z
+active     HighErrorRate   app=node     job=-            startsAt=2026-12-14T09:01:19.593Z
+active     HighErrorRate   app=spring   job=-            startsAt=2026-12-14T09:01:29.593Z
+
+==== Notifications recues par le webhook ====
+2026-12-14T09:01:49Z alertmanager firing    HighErrorRate            spring
+2026-12-14T09:01:39Z alertmanager firing    HighErrorRate            node
+2026-12-14T09:01:39Z alertmanager firing    HighErrorRate            laravel
+2026-12-14T08:56:40Z alertmanager resolved  HighLatencyP95           node
+2026-12-14T08:52:40Z alertmanager firing    HighLatencyP95           node
+2026-12-14T08:47:40Z alertmanager resolved  ServiceDown              node
+2026-12-14T08:47:17Z alertmanager firing    ServiceDown              node
+2026-12-14T02:57:24Z alertmanager resolved  ServiceDown              spring
+2026-12-14T02:55:24Z alertmanager firing    ServiceDown              spring
+2026-12-14T02:45:56Z alertmanager resolved  ServiceDown              spring
+2026-12-14T01:06:00Z alertmanager resolved  ServiceDown              node
+2026-12-14T01:06:00Z alertmanager resolved  ServiceDown              laravel
+2026-12-14T01:00:00Z alertmanager firing    ServiceDown              laravel
+2026-12-14T01:00:00Z alertmanager firing    ServiceDown              node
+2026-12-14T01:00:00Z alertmanager firing    ServiceDown              spring
+
+==== Fin du trafic d'erreurs, attente de la resolution (la fenetre de 5 min doit se vider) ====
+  -> HighErrorRate : firing (60s)
+  -> HighErrorRate : firing (120s)
+  -> HighErrorRate : firing (180s)
+  -> HighErrorRate : firing (240s)
+  -> HighErrorRate : inactive apres 280s
+
+==== Webhook apres resolution ====
+2026-12-14T09:09:18Z alertmanager resolved  HighErrorRate            spring
+2026-12-14T09:09:09Z alertmanager resolved  HighErrorRate            node
+2026-12-14T09:09:09Z alertmanager resolved  HighErrorRate            laravel
+2026-12-14T09:01:49Z alertmanager firing    HighErrorRate            spring
+2026-12-14T09:01:39Z alertmanager firing    HighErrorRate            node
+2026-12-14T09:01:39Z alertmanager firing    HighErrorRate            laravel
+2026-12-14T08:56:40Z alertmanager resolved  HighLatencyP95           node
+2026-12-14T08:52:40Z alertmanager firing    HighLatencyP95           node
+2026-12-14T08:47:40Z alertmanager resolved  ServiceDown              node
+2026-12-14T08:47:17Z alertmanager firing    ServiceDown              node
+2026-12-14T02:57:24Z alertmanager resolved  ServiceDown              spring
+2026-12-14T02:55:24Z alertmanager firing    ServiceDown              spring
+2026-12-14T02:45:56Z alertmanager resolved  ServiceDown              spring
+2026-12-14T01:06:00Z alertmanager resolved  ServiceDown              node
+2026-12-14T01:06:00Z alertmanager resolved  ServiceDown              laravel
+2026-12-14T01:00:00Z alertmanager firing    ServiceDown              laravel
+2026-12-14T01:00:00Z alertmanager firing    ServiceDown              node
+2026-12-14T01:00:00Z alertmanager firing    ServiceDown              spring

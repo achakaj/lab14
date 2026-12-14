@@ -1,0 +1,67 @@
+Sortie reelle des requetes PromQL (2026-12-14T09:04:25Z)
+
+$ sum(rate(nodejs_http_requests_total[1m])) by (route)
+{route="/health"} => 0.10003601296466728
+{route="/api/products"} => 1.9607058541074789
+{route="/error"} => 0.3401224440798688
+
+$ jvm_memory_used_bytes{application="spring-backend-api",area="heap"}
+{__name__="jvm_memory_used_bytes",app="spring",application="spring-backend-api",area="heap",id="Eden Space",instance="spring-backend:8080",job="spring-app"} => 24407128
+{__name__="jvm_memory_used_bytes",app="spring",application="spring-backend-api",area="heap",id="Survivor Space",instance="spring-backend:8080",job="spring-app"} => 277960
+{__name__="jvm_memory_used_bytes",app="spring",application="spring-backend-api",area="heap",id="Tenured Gen",instance="spring-backend:8080",job="spring-app"} => 40056776
+
+$ rate(http_server_requests_seconds_sum{uri="/api/products"}[5m]) / rate(http_server_requests_seconds_count{uri="/api/products"}[5m])
+{app="spring",application="spring-backend-api",error="none",exception="none",instance="spring-backend:8080",job="spring-app",method="GET",outcome="SUCCESS",status="200",uri="/api/products"} => 0.04244258037980456
+
+$ sum(rate(nodejs_http_request_duration_seconds_sum[5m])) / sum(rate(nodejs_http_request_duration_seconds_count[5m]))
+{} => 0.022100606902853953
+
+$ sum(rate(laravel_http_request_duration_seconds_sum[5m])) / sum(rate(laravel_http_request_duration_seconds_count[5m]))
+{} => 0.033322364751812605
+
+$ histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{uri!~"/actuator.*"}[5m])))
+{} => 0.10369917263571428
+
+$ histogram_quantile(0.95, sum by (le) (rate(nodejs_http_request_duration_seconds_bucket[5m])))
+{} => 0.07783653846153855
+
+$ histogram_quantile(0.95, sum by (le) (rate(laravel_http_request_duration_seconds_bucket[5m])))
+{} => 0.0903771551724138
+
+$ increase(nodejs_http_requests_total{route="/api/products"}[10m])
+{app="node",application="nodejs-backend-api",instance="nodejs-backend:3000",job="nodejs-app",method="GET",route="/api/products",status="200"} => 2879.130803622607
+
+$ sum by (status) (nodejs_http_requests_total)
+{status="200"} => 2931
+{status="500"} => 481
+
+$ nodejs_eventloop_lag_seconds
+{__name__="nodejs_eventloop_lag_seconds",app="node",application="nodejs-backend-api",instance="nodejs-backend:3000",job="nodejs-app"} => 0.01654644
+
+$ sum by (operation) (rate(laravel_sql_query_duration_seconds_sum[5m])) / sum by (operation) (rate(laravel_sql_query_duration_seconds_count[5m]))
+{operation="select"} => 0.020011228533685598
+
+$ app:http_requests:rate5m
+{__name__="app:http_requests:rate5m",app="node"} => 6.422069003595805
+{__name__="app:http_requests:rate5m",app="laravel"} => 6.3325867667917075
+{__name__="app:http_requests:rate5m",app="spring"} => 6.432421613488761
+
+$ app:http_errors_5xx:rate5m
+{__name__="app:http_errors_5xx:rate5m",app="spring"} => 0.9282840204015433
+{__name__="app:http_errors_5xx:rate5m",app="node"} => 0.921382280472907
+{__name__="app:http_errors_5xx:rate5m",app="laravel"} => 0.9041622522612683
+
+$ app:http_request_duration_seconds:p95
+{__name__="app:http_request_duration_seconds:p95",app="node"} => 0.0867954545454545
+{__name__="app:http_request_duration_seconds:p95",app="laravel"} => 0.09556122448979588
+{__name__="app:http_request_duration_seconds:p95",app="spring"} => 0.11055302267894732
+
+$ app:http_error_ratio:rate5m
+{__name__="app:http_error_ratio:rate5m",app="node"} => 0.14347125201504568
+{__name__="app:http_error_ratio:rate5m",app="laravel"} => 0.1427792915531335
+{__name__="app:http_error_ratio:rate5m",app="spring"} => 0.14431330472103004
+
+$ max by (name) (container_memory_working_set_bytes{name=~"spring-backend|nodejs-backend|laravel-backend"}) / on (name) max by (name) (container_spec_memory_limit_bytes{name=~"spring-backend|nodejs-backend|laravel-backend"})
+{name="laravel-backend"} => 0.1746368408203125
+{name="spring-backend"} => 0.3971201578776042
+{name="nodejs-backend"} => 0.209320068359375

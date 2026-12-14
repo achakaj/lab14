@@ -110,6 +110,9 @@ describe('Product API Express', () => {
     const dbg = createApp({ apiKey: KEY, repo: memoryRepository([]), debugEndpoints: true });
     const res = await request(dbg).get('/api/debug/error').set(auth).expect(500);
     assert.strictEqual(res.body.status, 500);
+    // le label route garde le prefixe meme quand l'erreur remonte du routeur
+    const metrics = await request(dbg).get('/metrics').expect(200);
+    assert.match(metrics.text, /route="\/api\/debug\/error",status="500"/);
   });
 
   it('METRICS_TOKEN : /metrics exige le Bearer si un jeton est configure', async () => {

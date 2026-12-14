@@ -1,0 +1,39 @@
+# Alertes Prometheus (envoyees a Alertmanager puis au webhook local)
+groups:
+  - name: app-alerts
+    rules:
+      - alert: HighErrorRate
+        # plus de 5 % de reponses 5xx pendant 5 minutes, par application
+        expr: app:http_error_ratio:rate5m > 0.05
+        for: 5m
+        labels:
+          severity: critical
+          team: backend
+        annotations:
+          summary: "Taux d'erreurs 5xx eleve sur {{ $labels.app }}"
+          description: "{{ $labels.app }} renvoie {{ $value | humanizePercentage }} de reponses 5xx depuis plus de 5 minutes."
+          runbook: "1) Ouvrir le dashboard de l'app et le panneau 5xx. 2) Dans Grafana Explore (Loki), filtrer {compose_service=\"<app>-backend\"} | json | status>=500 pour voir l'exception. 3) Suivre le trace_id vers Tempo. 4) Verifier MySQL et le dernier deploiement."
+
+      - alert: ServiceDown
+        # cible de scrape injoignable pendant 30 s (une alerte par job)
+        expr: up{job=~"spring-app|nodejs-app|laravel-app|cadvisor|alertmanager"} == 0
+        for: 30s
+        labels:
+          severity: critical
+          team: backend
+        annotations:
+          summary: "Service {{ $labels.job }} injoignable"
+          description: "Prometheus n'arrive plus a scraper {{ $labels.instance }} (job {{ $labels.job }}) depuis plus de 30 secondes."
+          runbook: "1) docker compose ps : le conteneur est-il arrete ou unhealthy ? 2) docker compose logs <service>. 3) Redemarrer avec docker compose up -d <service> et verifier Status > Targets."
+
+      - alert: HighLatencyP95
+        # p95 au-dessus de 500 ms pendant 5 minutes
+        expr: app:http_request_duration_seconds:p95 > 0.5
+        for: 5m
+        labels:
+          severity: warning
+          team: backend
+        annotations:
+          summary: "Latence p95 elevee sur {{ $labels.app }}"
+          description: "Le p95 de {{ $labels.app }} est de {{ $value | humanizeDuration }} depuis 5 minutes (seuil 500 ms)."
+          runbook: "1) Dashboard de l'app : quelles routes sont lentes ? 2) Requetes SQL lentes (histogrammes SQL). 3) CPU et memoire du conteneur (cAdvisor). 4) Traces lentes dans Tempo."

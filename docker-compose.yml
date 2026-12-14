@@ -1,0 +1,363 @@
+# Lab 14 : trois API instrumentees + MySQL + stack d'observabilite complete
+# (Prometheus, Alertmanager, Grafana, Loki, Alloy, Tempo, cAdvisor, recepteur webhook).
+# Compose v2 : "docker compose up -d --build" (pas de cle "version", obsolete).
+# Tous les secrets viennent du fichier .env (voir .env.example), rien n'est en dur ici.
+# Tous les ports publies sont lies a 127.0.0.1 : rien n'est expose sur le reseau local.
+name: lab14
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  # ------------------------------------------------------------------ base de donnees
+  mysql:
+    image: mysql:8.4
+    container_name: mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?definir MYSQL_ROOT_PASSWORD dans .env}
+      SPRING_DB_PASSWORD: ${SPRING_DB_PASSWORD:?definir SPRING_DB_PASSWORD}
+      EXPRESS_DB_PASSWORD: ${EXPRESS_DB_PASSWORD:?definir EXPRESS_DB_PASSWORD}
+      LARAVEL_DB_PASSWORD: ${LARAVEL_DB_PASSWORD:?definir LARAVEL_DB_PASSWORD}
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./mysql/init:/docker-entrypoint-initdb.d:ro
+    # aucun port publie : docker compose exec mysql mysql -uroot -p
+    healthcheck:
+      test: ["CMD-SHELL", "mysql -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD -e 'SELECT 1' > /dev/null 2>&1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    mem_limit: 768m
+    cpus: 1.0
+    logging: *default-logging
+    networks: [monitoring-net]
+
+  # ------------------------------------------------------------------ les trois API
+  spring-backend:
+    build: ./spring-api
+    image: lab14/spring-backend:1.0
+    container_name: spring-backend
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/products_spring?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: spring_user
+      SPRING_DATASOURCE_PASSWORD: ${SPRING_DB_PASSWORD}
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      API_KEY: ${API_KEY:?definir API_KEY dans .env}
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
+      # traces OTLP (HTTP) vers Tempo, echantillonnage 100 % dans le lab
+      MANAGEMENT_OTLP_TRACING_ENDPOINT: http://tempo:4318/v1/traces
+      TRACING_SAMPLING_PROBABILITY: "1.0"
+      # endpoints de debug (scenarios 500 et memoire) : true UNIQUEMENT dans ce compose de lab.
+      # Le code les desactive par defaut ; en production ne JAMAIS mettre true.
+      ENABLE_DEBUG_ENDPOINTS: ${ENABLE_DEBUG_ENDPOINTS:-true}
+    ports:
+      - "127.0.0.1:${SPRING_HOST_PORT:-8080}:8080"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 90s
+    # limite memoire : sert de reference a l'alerte "85 % de la limite"
+    mem_limit: 768m
+    cpus: 1.0
+    logging: *default-logging
+    networks: [monitoring-net]
+
+  nodejs-backend:
+    build: ./express-api
+    image: lab14/nodejs-backend:1.0
+    container_name: nodejs-backend
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: products_express
+      DB_USER: express_user
+      DB_PASSWORD: ${EXPRESS_DB_PASSWORD}
+      API_KEY: ${API_KEY}
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
+      OTEL_SERVICE_NAME: nodejs-backend
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo:4317
+      OTEL_TRACES_SAMPLER: always_on
+      OTEL_METRICS_EXPORTER: none
+      OTEL_LOGS_EXPORTER: none
+      ENABLE_DEBUG_ENDPOINTS: ${ENABLE_DEBUG_ENDPOINTS:-true}
+    # 3000 dans le reseau Docker (cible Prometheus nodejs-backend:3000),
+    # 3001 sur l'hote car Grafana occupe deja le port 3000
+    ports:
+      - "127.0.0.1:${NODE_HOST_PORT:-3001}:3000"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 20s
+    mem_limit: 256m
+    cpus: 1.0
+    logging: *default-logging
+    networks: [monitoring-net]
+
+  laravel-backend:
+    build: ./laravel-api
+    image: lab14/laravel-backend:1.0
+    container_name: laravel-backend
+    restart: unless-stopped
+    environment:
+      APP_NAME: product-api-laravel
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_KEY: ${LARAVEL_APP_KEY:?definir LARAVEL_APP_KEY dans .env}
+      APP_URL: http://localhost:${LARAVEL_HOST_PORT:-8000}
+      # logs JSON (une ligne par evenement) sur stderr, recuperes par Alloy
+      LOG_CHANNEL: stderr
+      LOG_LEVEL: info
+      LOG_STDERR_FORMATTER: App\Logging\JsonLineFormatter
+      DB_CONNECTION: mysql
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_DATABASE: products_laravel
+      DB_USERNAME: laravel_user
+      DB_PASSWORD: ${LARAVEL_DB_PASSWORD}
+      SESSION_DRIVER: array
+      CACHE_STORE: file
+      QUEUE_CONNECTION: sync
+      API_KEY: ${API_KEY}
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
+      PROMETHEUS_STORAGE: apcu
+      FPM_STATUS_URL: http://127.0.0.1:8000/fpm-status?json
+      L5_SWAGGER_CONST_HOST: http://localhost:${LARAVEL_HOST_PORT:-8000}
+      ENABLE_DEBUG_ENDPOINTS: ${ENABLE_DEBUG_ENDPOINTS:-true}
+    ports:
+      - "127.0.0.1:${LARAVEL_HOST_PORT:-8000}:8000"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8000/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 40s
+    mem_limit: 256m
+    cpus: 1.0
+    logging: *default-logging
+    networks: [monitoring-net]
+
+  # ------------------------------------------------------------------ metriques
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    container_name: prometheus
+    restart: unless-stopped
+    environment:
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
+    # le jeton optionnel des /metrics est ecrit dans un fichier lu par credentials_file
+    # (si METRICS_TOKEN est vide, les apps ignorent l'en-tete)
+    entrypoint:
+      - /bin/sh
+      - -c
+      - printf '%s' "$${METRICS_TOKEN:-disabled}" > /prometheus/metrics_token && exec /bin/prometheus "$$@"
+      - --
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+      - --web.enable-lifecycle
+    volumes:
+      - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./observability/prometheus/rules:/etc/prometheus/rules:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "127.0.0.1:${PROMETHEUS_HOST_PORT:-9090}:9090"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9090/-/ready"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    mem_limit: 512m
+    cpus: 1.0
+    logging: *default-logging
+    networks: [monitoring-net]
+
+  alertmanager:
+    image: prom/alertmanager:v0.35.1
+    container_name: alertmanager
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+    volumes:
+      - ./observability/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager-data:/alertmanager
+    ports:
+      - "127.0.0.1:${ALERTMANAGER_HOST_PORT:-9093}:9093"
+    mem_limit: 128m
+    cpus: 0.5
+    logging: *default-logging
+    networks: [monitoring-net]
+
+  # recepteur des notifications (Alertmanager et Grafana) : ecrit les alertes sur stdout
+  webhook-receiver:
+    image: python:3.13-alpine
+    container_name: webhook-receiver
+    restart: unless-stopped
+    command: ["python", "-u", "/app/receiver.py", "5001"]
+    volumes:
+      - ./observability/webhook/receiver.py:/app/receiver.py:ro
+    ports:
+      - "127.0.0.1:${WEBHOOK_HOST_PORT:-5001}:5001"
+    mem_limit: 64m
+    cpus: 0.25
+    logging: *default-logging
+    networks: [monitoring-net]
+
+  # metriques des conteneurs (CPU, memoire, limite) pour l'alerte memoire 85 %
+  # Docker Desktop (WSL2) : montages ci-dessous + privileged, sinon pas de memoire par conteneur
+  cadvisor:
+    image: ghcr.io/google/cadvisor:v0.61.1
+    container_name: cadvisor
+    restart: unless-stopped
+    privileged: true
+    devices:
+      - /dev/kmsg
+    command:
+      - --docker_only=true
+      - --housekeeping_interval=10s
+      - --store_container_labels=false
+      - --whitelisted_container_labels=com.docker.compose.service,com.docker.compose.project
+      - --disable_metrics=advtcp,cpu_topology,cpuset,hugetlb,memory_numa,percpu,process,referenced_memory,resctrl,sched,tcp,udp,disk,diskIO
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    # non publie sur l'hote : seul Prometheus le lit (cadvisor:8080)
+    mem_limit: 256m
+    cpus: 0.5
+    logging: *default-logging
+    networks: [monitoring-net]
+
+  # ------------------------------------------------------------------ logs
+  loki:
+    image: grafana/loki:3.7.11
+    container_name: loki
+    restart: unless-stopped
+    command: ["-config.file=/etc/loki/loki-config.yaml"]
+    volumes:
+      - ./observability/loki/loki-config.yaml:/etc/loki/loki-config.yaml:ro
+      - loki-data:/loki
+    ports:
+      - "127.0.0.1:${LOKI_HOST_PORT:-3100}:3100"
+    # image Loki 3.7 sans shell ni wget : pas de healthcheck possible dans le conteneur,
+    # la disponibilite est verifiee par Grafana (sante de la datasource) et GET /ready
+    mem_limit: 384m
+    cpus: 1.0
+    logging: *default-logging
+    networks: [monitoring-net]
+
+  # Alloy lit les logs Docker via le socket (lecture seule). ATTENTION : le socket Docker
+  # donne des droits tres larges sur la machine, acceptable seulement pour un lab local.
+  alloy:
+    image: grafana/alloy:v1.22.1
+    container_name: alloy
+    restart: unless-stopped
+    command:
+      - run
+      - /etc/alloy/config.alloy
+      - --storage.path=/var/lib/alloy/data
+      - --server.http.listen-addr=0.0.0.0:12345
+    volumes:
+      - ./observability/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - alloy-data:/var/lib/alloy/data
+    depends_on:
+      - loki
+    mem_limit: 256m
+    cpus: 0.5
+    logging: *default-logging
+    networks: [monitoring-net]
+
+  # ------------------------------------------------------------------ traces
+  tempo:
+    image: grafana/tempo:3.1.2
+    container_name: tempo
+    restart: unless-stopped
+    # sans fichier de configuration Tempo ne demarre pas correctement (probleme du lab)
+    command: ["-target=all", "-config.file=/etc/tempo/tempo.yaml"]
+    user: "0"
+    volumes:
+      - ./observability/tempo/tempo.yaml:/etc/tempo/tempo.yaml:ro
+      - tempo-data:/var/tempo
+    ports:
+      - "127.0.0.1:${TEMPO_HOST_PORT:-3200}:3200"
+      - "127.0.0.1:${OTLP_GRPC_HOST_PORT:-4317}:4317"
+      - "127.0.0.1:${OTLP_HTTP_HOST_PORT:-4318}:4318"
+    mem_limit: 512m
+    cpus: 1.0
+    logging: *default-logging
+    networks: [monitoring-net]
+
+  # ------------------------------------------------------------------ visualisation
+  grafana:
+    image: grafana/grafana:13.3.3
+    container_name: grafana
+    restart: unless-stopped
+    environment:
+      # identifiants lus dans .env (jamais admin/admin en dur)
+      GF_SECURITY_ADMIN_USER: ${GF_SECURITY_ADMIN_USER:?definir GF_SECURITY_ADMIN_USER dans .env}
+      GF_SECURITY_ADMIN_PASSWORD: ${GF_SECURITY_ADMIN_PASSWORD:?definir GF_SECURITY_ADMIN_PASSWORD dans .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/observabilite-overview.json
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:${GRAFANA_HOST_PORT:-3000}:3000"
+    depends_on:
+      - prometheus
+      - loki
+      - tempo
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+    mem_limit: 384m
+    cpus: 1.0
+    logging: *default-logging
+    networks: [monitoring-net]
+
+networks:
+  monitoring-net:
+    name: lab14-monitoring-net
+    driver: bridge
+
+volumes:
+  mysql-data:
+  prometheus-data:
+  alertmanager-data:
+  grafana-data:
+  loki-data:
+  tempo-data:
+  alloy-data:

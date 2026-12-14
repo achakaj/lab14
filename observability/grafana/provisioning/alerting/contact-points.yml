@@ -1,0 +1,21 @@
+# Alerting Grafana provisionne : point de contact = recepteur webhook local
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: webhook-local
+    receivers:
+      - uid: webhook-local
+        type: webhook
+        settings:
+          url: http://webhook-receiver:5001/grafana
+          httpMethod: POST
+        disableResolveMessage: false
+
+policies:
+  - orgId: 1
+    receiver: webhook-local
+    group_by: ["grafana_folder", "alertname"]
+    group_wait: 10s
+    group_interval: 30s
+    repeat_interval: 1h

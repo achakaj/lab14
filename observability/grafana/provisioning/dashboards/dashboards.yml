@@ -1,0 +1,15 @@
+# Dashboards charges depuis les fichiers JSON (livrables du lab)
+apiVersion: 1
+
+providers:
+  - name: lab14-dashboards
+    orgId: 1
+    folder: "Projet Backend - Observabilité"
+    folderUid: projet-backend-observabilite
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    updateIntervalSeconds: 30
+    options:
+      path: /var/lib/grafana/dashboards
+      foldersFromFilesStructure: false

@@ -1,0 +1,61 @@
+# Datasources provisionnees (plus de clics dans Connections > Data sources), uids fixes
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false
+    jsonData:
+      httpMethod: POST
+      timeInterval: 10s
+
+  - name: Loki
+    uid: loki
+    type: loki
+    access: proxy
+    url: http://loki:3100
+    editable: false
+    jsonData:
+      maxLines: 1000
+      # lien log -> trace : trace_id (Node), traceId (Spring ECS)
+      derivedFields:
+        - name: TraceID
+          matcherRegex: '"(?:trace_id|traceId)":"(\w+)"'
+          datasourceUid: tempo
+          url: "$${__value.raw}"
+          urlDisplayLabel: "Voir la trace dans Tempo"
+
+  - name: Tempo
+    uid: tempo
+    type: tempo
+    access: proxy
+    url: http://tempo:3200
+    editable: false
+    jsonData:
+      # trace -> logs : meme trace_id dans Loki
+      tracesToLogsV2:
+        datasourceUid: loki
+        spanStartTimeShift: "-5m"
+        spanEndTimeShift: "5m"
+        filterByTraceID: false
+        filterBySpanID: false
+        customQuery: true
+        query: '{compose_service=~"spring-backend|nodejs-backend|laravel-backend"} |= "$${__trace.traceId}"'
+      # trace -> metriques : debit et latence unifies dans Prometheus
+      tracesToMetrics:
+        datasourceUid: prometheus
+        spanStartTimeShift: "-5m"
+        spanEndTimeShift: "5m"
+        queries:
+          - name: Debit unifie (req/s)
+            query: "app:http_requests:rate1m"
+          - name: Latence p95 unifiee
+            query: "app:http_request_duration_seconds:p95"
+      nodeGraph:
+        enabled: true
+      search:
+        hide: false

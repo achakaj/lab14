@@ -1,0 +1,26 @@
+# Alertmanager : toutes les alertes Prometheus vont au recepteur webhook local
+# (pas besoin de compte Slack ou e-mail pour montrer les alertes dans le lab)
+route:
+  receiver: webhook-local
+  group_by: ["alertname", "app", "job"]
+  group_wait: 10s
+  group_interval: 30s
+  repeat_interval: 1h
+
+receivers:
+  - name: webhook-local
+    webhook_configs:
+      - url: http://webhook-receiver:5001/alertmanager
+        send_resolved: true
+  # Exemple Slack (optionnel, non active) : l'URL secrete reste dans un fichier non versionne
+  # - name: slack
+  #   slack_configs:
+  #     - api_url_file: /etc/alertmanager/secrets/slack_webhook_url
+  #       channel: "#alertes"
+  #       send_resolved: true
+
+inhibit_rules:
+  # si un service est down, inutile d'alerter en plus sur ses erreurs
+  - source_matchers: ['alertname = "ServiceDown"']
+    target_matchers: ['alertname = "HighErrorRate"']
+    equal: ["app"]

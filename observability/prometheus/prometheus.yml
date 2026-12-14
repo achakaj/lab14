@@ -1,0 +1,68 @@
+# Prometheus du lab 14 : scrape toutes les 10 s des trois API et de la stack de monitoring
+global:
+  scrape_interval: 10s
+  evaluation_interval: 10s
+  external_labels:
+    environment: lab14
+
+rule_files:
+  - /etc/prometheus/rules/*.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # Spring Boot : Micrometer sur /actuator/prometheus
+  - job_name: spring-app
+    metrics_path: /actuator/prometheus
+    # jeton optionnel (METRICS_TOKEN) ecrit dans ce fichier au demarrage du conteneur
+    authorization:
+      type: Bearer
+      credentials_file: /prometheus/metrics_token
+    static_configs:
+      - targets: ["spring-backend:8080"]
+        labels:
+          app: spring
+
+  # Node.js / Express : prom-client sur /metrics (port 3000 dans le reseau Docker)
+  - job_name: nodejs-app
+    metrics_path: /metrics
+    authorization:
+      type: Bearer
+      credentials_file: /prometheus/metrics_token
+    static_configs:
+      - targets: ["nodejs-backend:3000"]
+        labels:
+          app: node
+
+  # Laravel : promphp (stockage APCu) sur /metrics, nginx + PHP-FPM sur 8000
+  - job_name: laravel-app
+    metrics_path: /metrics
+    authorization:
+      type: Bearer
+      credentials_file: /prometheus/metrics_token
+    static_configs:
+      - targets: ["laravel-backend:8000"]
+        labels:
+          app: laravel
+
+  # metriques des conteneurs (CPU, memoire, limite memoire)
+  - job_name: cadvisor
+    scrape_interval: 15s
+    static_configs:
+      - targets: ["cadvisor:8080"]
+    metric_relabel_configs:
+      # on garde seulement ce qui sert aux dashboards et a l'alerte memoire
+      - source_labels: [__name__]
+        regex: "container_(memory_working_set_bytes|memory_usage_bytes|memory_rss|spec_memory_limit_bytes|cpu_usage_seconds_total|last_seen|start_time_seconds|network_receive_bytes_total|network_transmit_bytes_total)|machine_memory_bytes|cadvisor_version_info"
+        action: keep
+
+  - job_name: alertmanager
+    static_configs:
+      - targets: ["alertmanager:9093"]

@@ -1,0 +1,64 @@
+// Grafana Alloy : collecte des logs des conteneurs Docker et envoi vers Loki.
+// (Promtail est deprecie par Grafana, Alloy le remplace.)
+
+// 1. decouverte des conteneurs via le socket Docker (monte en lecture seule)
+discovery.docker "containers" {
+  host             = "unix:///var/run/docker.sock"
+  refresh_interval = "10s"
+  // seulement les conteneurs de ce projet compose (pas ceux des autres labs)
+  filter {
+    name   = "label"
+    values = ["com.docker.compose.project=lab14"]
+  }
+}
+
+// 2. labels utilises dans les requetes LogQL : container_name et compose_service
+discovery.relabel "containers" {
+  targets = discovery.docker.containers.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container_name"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "compose_service"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+    target_label  = "compose_project"
+  }
+}
+
+// 3. lecture des logs (stdout/stderr) de chaque conteneur
+loki.source.docker "containers" {
+  host             = "unix:///var/run/docker.sock"
+  targets          = discovery.relabel.containers.output
+  relabel_rules    = discovery.relabel.containers.rules
+  refresh_interval = "10s"
+  forward_to       = [loki.process.apps.receiver]
+}
+
+// 4. un label "level" a faible cardinalite pour les lignes JSON des apps
+//    (Node: level, Laravel: level, Spring ECS: objet log.level). Le reste reste dans la ligne.
+loki.process "apps" {
+  stage.json {
+    expressions = { level = "level", ecs_level = "log.level" }
+  }
+  stage.template {
+    source   = "level"
+    template = "{{ if .level }}{{ ToLower .level }}{{ else if .ecs_level }}{{ ToLower .ecs_level }}{{ end }}"
+  }
+  stage.labels {
+    values = { level = "" }
+  }
+  forward_to = [loki.write.local.receiver]
+}
+
+// 5. envoi vers Loki
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

@@ -1,0 +1,55 @@
+# Exercice 2 : memoire d'un conteneur au-dessus de 85 % de sa limite pendant plus de 2 minutes.
+# Donnees cAdvisor : container_memory_working_set_bytes / container_spec_memory_limit_bytes
+# (la limite vient de mem_limit dans docker-compose.yml ; sans limite la valeur vaut 0 et
+#  le conteneur est exclu par le filtre > 0).
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: conteneurs
+    folder: "Projet Backend - Observabilité"
+    interval: 10s
+    rules:
+      - uid: container-memory-85
+        title: ContainerMemoryAbove85
+        condition: C
+        for: 2m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+          team: backend
+        annotations:
+          summary: "Memoire du conteneur {{ $labels.name }} au-dessus de 85 % de sa limite"
+          description: "{{ $labels.name }} utilise {{ humanizePercentage $values.B.Value }} de sa limite memoire depuis plus de 2 minutes."
+          runbook: "1) docker stats sur le conteneur. 2) Dashboard de l'app : heap et RSS. 3) Chercher une fuite (endpoint /api/debug/memory dans le lab) ou augmenter mem_limit."
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: { from: 300, to: 0 }
+            model:
+              refId: A
+              editorMode: code
+              expr: >-
+                max by (name) (container_memory_working_set_bytes{name=~"spring-backend|nodejs-backend|laravel-backend|mysql"})
+                / on (name)
+                (max by (name) (container_spec_memory_limit_bytes{name=~"spring-backend|nodejs-backend|laravel-backend|mysql"}) > 0)
+              instant: true
+              range: false
+              intervalMs: 10000
+              maxDataPoints: 43200
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: gt, params: [0.85] }

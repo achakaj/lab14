@@ -1,0 +1,56 @@
+# Regles d'enregistrement : memes noms pour les trois API, label app = spring | node | laravel.
+# Un seul panneau Grafana et une seule alerte couvrent ainsi les trois applications.
+# Les endpoints techniques (actuator, /metrics, health) sont exclus.
+groups:
+  - name: app-http-unified
+    interval: 10s
+    rules:
+      # --- debit (requetes par seconde) ---
+      - record: app:http_requests:rate1m
+        expr: sum(rate(http_server_requests_seconds_count{job="spring-app",uri!~"/actuator.*|/health|/api/health"}[1m]))
+        labels: { app: spring }
+      - record: app:http_requests:rate1m
+        expr: sum(rate(nodejs_http_requests_total{job="nodejs-app",route!~"/health|/api/health"}[1m]))
+        labels: { app: node }
+      - record: app:http_requests:rate1m
+        expr: sum(rate(laravel_http_requests_total{job="laravel-app",route!~"/health|/api/health|/up"}[1m]))
+        labels: { app: laravel }
+
+      - record: app:http_requests:rate5m
+        expr: sum(rate(http_server_requests_seconds_count{job="spring-app",uri!~"/actuator.*|/health|/api/health"}[5m]))
+        labels: { app: spring }
+      - record: app:http_requests:rate5m
+        expr: sum(rate(nodejs_http_requests_total{job="nodejs-app",route!~"/health|/api/health"}[5m]))
+        labels: { app: node }
+      - record: app:http_requests:rate5m
+        expr: sum(rate(laravel_http_requests_total{job="laravel-app",route!~"/health|/api/health|/up"}[5m]))
+        labels: { app: laravel }
+
+      # --- erreurs 5xx par seconde ---
+      - record: app:http_errors_5xx:rate5m
+        expr: sum(rate(http_server_requests_seconds_count{job="spring-app",status=~"5.."}[5m])) or vector(0)
+        labels: { app: spring }
+      - record: app:http_errors_5xx:rate5m
+        expr: sum(rate(nodejs_http_requests_total{job="nodejs-app",status=~"5.."}[5m])) or vector(0)
+        labels: { app: node }
+      - record: app:http_errors_5xx:rate5m
+        expr: sum(rate(laravel_http_requests_total{job="laravel-app",status=~"5.."}[5m])) or vector(0)
+        labels: { app: laravel }
+
+      # --- latence p95 (histogrammes) ---
+      - record: app:http_request_duration_seconds:p95
+        expr: histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{job="spring-app",uri!~"/actuator.*|/health|/api/health"}[5m])))
+        labels: { app: spring }
+      - record: app:http_request_duration_seconds:p95
+        expr: histogram_quantile(0.95, sum by (le) (rate(nodejs_http_request_duration_seconds_bucket{job="nodejs-app",route!~"/health|/api/health"}[5m])))
+        labels: { app: node }
+      - record: app:http_request_duration_seconds:p95
+        expr: histogram_quantile(0.95, sum by (le) (rate(laravel_http_request_duration_seconds_bucket{job="laravel-app",route!~"/health|/api/health|/up"}[5m])))
+        labels: { app: laravel }
+
+  - name: app-http-ratios
+    interval: 10s
+    rules:
+      # part des reponses 5xx (0 a 1), base de l'alerte HighErrorRate
+      - record: app:http_error_ratio:rate5m
+        expr: app:http_errors_5xx:rate5m / on (app) (app:http_requests:rate5m > 0)

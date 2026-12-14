@@ -29,6 +29,8 @@ N = 10_000
 LOKI = f"http://127.0.0.1:{os.environ.get('LOKI_HOST_PORT', '3100')}"
 
 random.seed(14)
+# label propre a chaque execution pour ne pas compter les lignes poussees par une execution precedente
+RUN = datetime.now(timezone.utc).strftime("%H%M%S")
 ROUTES = [("GET", "/api/products"), ("GET", "/api/products/:id"), ("POST", "/api/products"),
           ("PUT", "/api/products/:id"), ("DELETE", "/api/products/:id"), ("GET", "/api/stats/sales-by-category")]
 
@@ -62,19 +64,22 @@ def human(n):
 
 
 def docker_times():
-    """grep et jq dans le meme conteneur alpine, 5 repetitions, mediane en ms."""
+    """grep et jq dans le meme conteneur alpine : 5 mesures de 10 executions, mediane en ms par execution."""
     tmp = str(TMP).replace("\\", "/")
     script = r'''
-apk add -q --no-cache jq > /dev/null 2>&1
-t() { s=$(date +%s%N); "$@" > /dev/null; e=$(date +%s%N); echo $(( (e - s) / 1000 )); }
+apk add -q --no-cache jq coreutils > /dev/null 2>&1
+# copie dans le conteneur : sinon on mesure la lenteur du montage Windows, pas grep ou jq
+mkdir -p /w && cp /d/events.txt /d/events.json /w/
+# date de coreutils (celle de busybox n'a pas %N) ; 10 executions par mesure, resultat en us par execution
+t() { s=$(date +%s%N); for k in 1 2 3 4 5 6 7 8 9 10; do "$@" > /dev/null; done; e=$(date +%s%N); echo $(( (e - s) / 10000 )); }
 for i in 1 2 3 4 5; do
-  echo "grep_text $(t grep -c ' status=500 ' /d/events.txt)"
-  echo "grep_json $(t grep -c '"status":500' /d/events.json)"
-  echo "jq_json $(t jq -c 'select(.status == 500)' /d/events.json)"
+  echo "grep_text $(t grep -c ' status=500 ' /w/events.txt)"
+  echo "grep_json $(t grep -c '"status":500' /w/events.json)"
+  echo "jq_json $(t jq -c 'select(.status == 500)' /w/events.json)"
 done
-echo "count_grep_text $(grep -c ' status=500 ' /d/events.txt)"
-echo "count_grep_json $(grep -c '"status":500' /d/events.json)"
-echo "count_jq $(jq -c 'select(.status == 500)' /d/events.json | wc -l)"
+echo "count_grep_text $(grep -c ' status=500 ' /w/events.txt)"
+echo "count_grep_json $(grep -c '"status":500' /w/events.json)"
+echo "count_jq $(jq -c 'select(.status == 500)' /w/events.json | wc -l)"
 '''
     res = subprocess.run(["docker", "run", "--rm", "-v", f"{tmp}:/d:ro", "alpine:3.22", "sh", "-c", script],
                          capture_output=True, text=True, env={**os.environ, "MSYS_NO_PATHCONV": "1"}, check=True)
@@ -91,7 +96,7 @@ echo "count_jq $(jq -c 'select(.status == 500)' /d/events.json | wc -l)"
 
 
 def loki_push(label, lines, evs):
-    streams = {"streams": [{"stream": {"bench": label, "job": "log-format-benchmark"},
+    streams = {"streams": [{"stream": {"bench": label, "job": "log-format-benchmark", "run": RUN},
                             "values": [[str(int(datetime.fromisoformat(e["time"].replace("Z", "+00:00")).timestamp() * 1e9)), l]
                                        for e, l in zip(evs, lines)]}]}
     req = urllib.request.Request(f"{LOKI}/loki/api/v1/push", data=json.dumps(streams).encode(),
@@ -137,7 +142,7 @@ def main():
              f"  JSON  : brut {sizes['events.json'][0]} ({human(sizes['events.json'][0])}), gzip {sizes['events.json'][1]} ({human(sizes['events.json'][1])})",
              f"  surcout JSON : brut +{(sizes['events.json'][0] / sizes['events.txt'][0] - 1) * 100:.1f} %, gzip +{(sizes['events.json'][1] / sizes['events.txt'][1] - 1) * 100:.1f} %",
              f"  taux de compression gzip : texte {sizes['events.txt'][0] / sizes['events.txt'][1]:.1f}x, JSON {sizes['events.json'][0] / sizes['events.json'][1]:.1f}x", "",
-             "Recherche des status 500 (mediane de 5 executions, conteneur alpine:3.22) :",
+             "Recherche des status 500 (mediane de 5 mesures de 10 executions, temps par execution, conteneur alpine:3.22) :",
              f"  grep ' status=500 ' sur le texte : {times['grep_text']:.1f} ms, {counts['grep_text']} lignes",
              f"  grep '\"status\":500' sur le JSON : {times['grep_json']:.1f} ms, {counts['grep_json']} lignes",
              f"  jq 'select(.status == 500)'     : {times['jq_json']:.1f} ms, {counts['jq']} lignes"]
@@ -146,9 +151,9 @@ def main():
         loki_push("text", txt, evs)
         loki_push("json", js, evs)
         time.sleep(5)
-        t1, c1 = loki_count('{job="log-format-benchmark",bench="text"} |= " status=500 "')
-        t2, c2 = loki_count('{job="log-format-benchmark",bench="json"} | json | status="500"')
-        t3, c3 = loki_count('{job="log-format-benchmark",bench="json"} |= "\\"status\\":500"')
+        t1, c1 = loki_count('{job="log-format-benchmark",bench="text",run="' + RUN + '"} |= " status=500 "')
+        t2, c2 = loki_count('{job="log-format-benchmark",bench="json",run="' + RUN + '"} | json | status="500"')
+        t3, c3 = loki_count('{job="log-format-benchmark",bench="json",run="' + RUN + '"} |= "\\"status\\":500"')
         lines += ["", "LogQL dans Loki (mediane de 5 requetes HTTP, sum(count_over_time(...[1h]))) :",
                   f"  texte, filtre de ligne |= \" status=500 \"   : {t1:.1f} ms, {c1} lignes",
                   f"  JSON, parseur | json | status=\"500\"        : {t2:.1f} ms, {c2} lignes",

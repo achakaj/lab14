@@ -57,3 +57,52 @@ Fichier `observability/prometheus/rules/recording.yml`. Les trois API ont des no
 ## Sortie reelle
 
 Les requetes ci-dessus ont ete executees contre le Prometheus de la stack avec `scripts/run-queries.sh`. La sortie complete est dans [evidence/promql-output.txt](evidence/promql-output.txt) ; un extrait est recopie ci-dessous.
+
+Extrait (2026-12-14 10:15 UTC, juste apres 2 min de trafic mixte k6 `error-mix.js` sur les trois API, environ 14 % d'erreurs volontaires) :
+
+```text
+$ sum(rate(nodejs_http_requests_total[1m])) by (route)
+{route="/health"} => 0.10003401156393174
+{route="/api/products"} => 4.241442090310706
+{route="/api/debug/error"} => 0.7202448832603086
+
+$ rate(http_server_requests_seconds_sum{uri="/api/products"}[5m]) / rate(http_server_requests_seconds_count{uri="/api/products"}[5m])
+{...uri="/api/products",status="200"} => 0.15167644016762177
+
+$ histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{uri!~"/actuator.*"}[5m])))
+{} => 0.3534400167500005
+
+$ histogram_quantile(0.95, sum by (le) (rate(nodejs_http_request_duration_seconds_bucket[5m])))
+{} => 0.09175080288781252
+
+$ histogram_quantile(0.95, sum by (le) (rate(laravel_http_request_duration_seconds_bucket[5m])))
+{} => 0.1287550301784539
+
+$ increase(nodejs_http_requests_total{route="/api/products"}[10m])
+{...route="/api/products",status="200"} => 11241.365512236644
+
+$ sum by (status) (nodejs_http_requests_total)
+{status="200"} => 21878
+{status="500"} => 121
+
+$ sum by (operation) (rate(laravel_sql_query_duration_seconds_sum[5m])) / sum by (operation) (rate(laravel_sql_query_duration_seconds_count[5m]))
+{operation="select"} => 0.026877794336810732
+
+$ app:http_requests:rate5m
+{__name__="app:http_requests:rate5m",app="node"} => 2.8761544499948792
+{__name__="app:http_requests:rate5m",app="laravel"} => 2.788937994911523
+{__name__="app:http_requests:rate5m",app="spring"} => 2.8080585069684005
+
+$ app:http_request_duration_seconds:p95
+{__name__="app:http_request_duration_seconds:p95",app="node"} => 0.09308727169751163
+{__name__="app:http_request_duration_seconds:p95",app="laravel"} => 0.13288988100384358
+{__name__="app:http_request_duration_seconds:p95",app="spring"} => 0.35344001675000025
+
+$ app:http_error_ratio:rate5m
+{__name__="app:http_error_ratio:rate5m",app="node"} => 0.14805074622842673
+{__name__="app:http_error_ratio:rate5m",app="laravel"} => 0.14413265306122447
+{__name__="app:http_error_ratio:rate5m",app="spring"} => 0.1425061425061425
+
+```
+
+Pendant le scenario 1 (charge k6 sur Node, 10:08 UTC, voir `evidence/01-load-test.txt`) : `sum by (route) (rate(nodejs_http_requests_total[1m]))` donnait `{route="/api/products"} => 63.7`, le p95 Node 4.9 s et `max_over_time(app:http_requests:rate1m{app="node"}[5m])` 65.7 req/s.

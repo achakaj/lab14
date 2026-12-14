@@ -1,67 +1,67 @@
-Sortie reelle des requetes PromQL (2026-12-14T09:04:25Z)
+Sortie reelle des requetes PromQL (2026-12-14T10:15:10Z)
 
 $ sum(rate(nodejs_http_requests_total[1m])) by (route)
-{route="/health"} => 0.10003601296466728
-{route="/api/products"} => 1.9607058541074789
-{route="/error"} => 0.3401224440798688
+{route="/health"} => 0.10003401156393174
+{route="/api/products"} => 4.241442090310706
+{route="/api/debug/error"} => 0.7202448832603086
 
 $ jvm_memory_used_bytes{application="spring-backend-api",area="heap"}
-{__name__="jvm_memory_used_bytes",app="spring",application="spring-backend-api",area="heap",id="Eden Space",instance="spring-backend:8080",job="spring-app"} => 24407128
-{__name__="jvm_memory_used_bytes",app="spring",application="spring-backend-api",area="heap",id="Survivor Space",instance="spring-backend:8080",job="spring-app"} => 277960
-{__name__="jvm_memory_used_bytes",app="spring",application="spring-backend-api",area="heap",id="Tenured Gen",instance="spring-backend:8080",job="spring-app"} => 40056776
+{__name__="jvm_memory_used_bytes",app="spring",application="spring-backend-api",area="heap",id="Eden Space",instance="spring-backend:8080",job="spring-app"} => 8456264
+{__name__="jvm_memory_used_bytes",app="spring",application="spring-backend-api",area="heap",id="Survivor Space",instance="spring-backend:8080",job="spring-app"} => 1411760
+{__name__="jvm_memory_used_bytes",app="spring",application="spring-backend-api",area="heap",id="Tenured Gen",instance="spring-backend:8080",job="spring-app"} => 40455552
 
 $ rate(http_server_requests_seconds_sum{uri="/api/products"}[5m]) / rate(http_server_requests_seconds_count{uri="/api/products"}[5m])
-{app="spring",application="spring-backend-api",error="none",exception="none",instance="spring-backend:8080",job="spring-app",method="GET",outcome="SUCCESS",status="200",uri="/api/products"} => 0.04244258037980456
+{app="spring",application="spring-backend-api",error="none",exception="none",instance="spring-backend:8080",job="spring-app",method="GET",outcome="SUCCESS",status="200",uri="/api/products"} => 0.15167644016762177
 
 $ sum(rate(nodejs_http_request_duration_seconds_sum[5m])) / sum(rate(nodejs_http_request_duration_seconds_count[5m]))
-{} => 0.022100606902853953
+{} => 0.02827411339501996
 
 $ sum(rate(laravel_http_request_duration_seconds_sum[5m])) / sum(rate(laravel_http_request_duration_seconds_count[5m]))
-{} => 0.033322364751812605
+{} => 0.03743774752652354
 
 $ histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{uri!~"/actuator.*"}[5m])))
-{} => 0.10369917263571428
+{} => 0.3534400167500005
 
 $ histogram_quantile(0.95, sum by (le) (rate(nodejs_http_request_duration_seconds_bucket[5m])))
-{} => 0.07783653846153855
+{} => 0.09175080288781252
 
 $ histogram_quantile(0.95, sum by (le) (rate(laravel_http_request_duration_seconds_bucket[5m])))
-{} => 0.0903771551724138
+{} => 0.1287550301784539
 
 $ increase(nodejs_http_requests_total{route="/api/products"}[10m])
-{app="node",application="nodejs-backend-api",instance="nodejs-backend:3000",job="nodejs-app",method="GET",route="/api/products",status="200"} => 2879.130803622607
+{app="node",application="nodejs-backend-api",instance="nodejs-backend:3000",job="nodejs-app",method="GET",route="/api/products",status="200"} => 11241.365512236644
 
 $ sum by (status) (nodejs_http_requests_total)
-{status="200"} => 2931
-{status="500"} => 481
+{status="200"} => 21878
+{status="500"} => 121
 
 $ nodejs_eventloop_lag_seconds
-{__name__="nodejs_eventloop_lag_seconds",app="node",application="nodejs-backend-api",instance="nodejs-backend:3000",job="nodejs-app"} => 0.01654644
+{__name__="nodejs_eventloop_lag_seconds",app="node",application="nodejs-backend-api",instance="nodejs-backend:3000",job="nodejs-app"} => 0.00485388
 
 $ sum by (operation) (rate(laravel_sql_query_duration_seconds_sum[5m])) / sum by (operation) (rate(laravel_sql_query_duration_seconds_count[5m]))
-{operation="select"} => 0.020011228533685598
+{operation="select"} => 0.026877794336810732
 
 $ app:http_requests:rate5m
-{__name__="app:http_requests:rate5m",app="node"} => 6.422069003595805
-{__name__="app:http_requests:rate5m",app="laravel"} => 6.3325867667917075
-{__name__="app:http_requests:rate5m",app="spring"} => 6.432421613488761
+{__name__="app:http_requests:rate5m",app="node"} => 2.8761544499948792
+{__name__="app:http_requests:rate5m",app="laravel"} => 2.788937994911523
+{__name__="app:http_requests:rate5m",app="spring"} => 2.8080585069684005
 
 $ app:http_errors_5xx:rate5m
-{__name__="app:http_errors_5xx:rate5m",app="spring"} => 0.9282840204015433
-{__name__="app:http_errors_5xx:rate5m",app="node"} => 0.921382280472907
-{__name__="app:http_errors_5xx:rate5m",app="laravel"} => 0.9041622522612683
+{__name__="app:http_errors_5xx:rate5m",app="spring"} => 0.40016558575962463
+{__name__="app:http_errors_5xx:rate5m",app="node"} => 0.42340692430312515
+{__name__="app:http_errors_5xx:rate5m",app="laravel"} => 0.40197703242984967
 
 $ app:http_request_duration_seconds:p95
-{__name__="app:http_request_duration_seconds:p95",app="node"} => 0.0867954545454545
-{__name__="app:http_request_duration_seconds:p95",app="laravel"} => 0.09556122448979588
-{__name__="app:http_request_duration_seconds:p95",app="spring"} => 0.11055302267894732
+{__name__="app:http_request_duration_seconds:p95",app="node"} => 0.09308727169751163
+{__name__="app:http_request_duration_seconds:p95",app="laravel"} => 0.13288988100384358
+{__name__="app:http_request_duration_seconds:p95",app="spring"} => 0.35344001675000025
 
 $ app:http_error_ratio:rate5m
-{__name__="app:http_error_ratio:rate5m",app="node"} => 0.14347125201504568
-{__name__="app:http_error_ratio:rate5m",app="laravel"} => 0.1427792915531335
-{__name__="app:http_error_ratio:rate5m",app="spring"} => 0.14431330472103004
+{__name__="app:http_error_ratio:rate5m",app="node"} => 0.14805074622842673
+{__name__="app:http_error_ratio:rate5m",app="laravel"} => 0.14413265306122447
+{__name__="app:http_error_ratio:rate5m",app="spring"} => 0.1425061425061425
 
 $ max by (name) (container_memory_working_set_bytes{name=~"spring-backend|nodejs-backend|laravel-backend"}) / on (name) max by (name) (container_spec_memory_limit_bytes{name=~"spring-backend|nodejs-backend|laravel-backend"})
-{name="laravel-backend"} => 0.1746368408203125
-{name="spring-backend"} => 0.3971201578776042
-{name="nodejs-backend"} => 0.209320068359375
+{name="laravel-backend"} => 0.207763671875
+{name="spring-backend"} => 0.3991902669270833
+{name="nodejs-backend"} => 0.180267333984375

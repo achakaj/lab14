@@ -39,7 +39,7 @@ LOGQL=(
   for q in "${PROMQL[@]}"; do printf '\n$ %s\n' "$q"; obs query "$q"; done
 } > "$EVIDENCE_DIR/promql-output.txt" 2>&1
 {
-  echo "Sortie reelle des requetes LogQL, 30 dernieres minutes, 3 lignes max ($(now_utc))"
+  echo "Sortie reelle des requetes LogQL, ${MINUTES:-30} dernieres minutes, 3 lignes max ($(now_utc))"
   for q in "${LOGQL[@]}"; do printf '\n$ %s\n' "$q"; obs loki "$q" "${MINUTES:-30}" 3 | cut -c1-600; done
 } > "$EVIDENCE_DIR/logql-output.txt" 2>&1
 echo "docs/evidence/promql-output.txt et logql-output.txt ecrits"

@@ -53,3 +53,27 @@ Le dashboard "Observabilité - Overview" contient le panneau "Correlation metriq
 ## Sortie reelle
 
 Executees contre le Loki de la stack avec `scripts/run-queries.sh` ; sortie complete dans [evidence/logql-output.txt](evidence/logql-output.txt). Extrait ci-dessous.
+
+Extrait (2026-12-14 10:15 UTC, apres 2 min de trafic mixte sur les trois API ; lignes coupees a 260 caracteres) :
+
+```text
+$ {compose_service="nodejs-backend"} | json | status="500"
+{compose_service="nodejs-backend",container_name="nodejs-backend",level="error"} {"level":"error","time":"2026-12-14T10:14:57.306Z","service":"nodejs-backend","trace_id":"f956fee48e0f6233887bcbfe21ab2a4f","span_id":"e595fa8e6e9b372e","trace_flags":"01","msg":"
+$ {compose_service="laravel-backend"} | json | status="500"
+{compose_service="laravel-backend",container_name="laravel-backend",level="error"} {"@timestamp":"2026-12-14T10:14:55.376+00:00","level":"error","service":"laravel-backend","message":"request","method":"GET","route":"/api/debug/error","path":"/api/debug/error"
+$ {compose_service="spring-backend"} | json | status="500"
+{compose_service="spring-backend",container_name="spring-backend",level="error"} {"@timestamp":"2026-12-14T10:14:55.329108998Z","log":{"level":"ERROR","logger":"http.request"},"process":{"pid":1,"thread":{"name":"http-nio-8080-exec-11"}},"service":{"name":"pro
+$ {compose_service="spring-backend"} |= "NullPointerException"
+{compose_service="spring-backend",container_name="spring-backend",level="error"} {"@timestamp":"2026-12-14T10:14:57.300177579Z","log":{"level":"ERROR","logger":"org.apache.catalina.core.ContainerBase.[Tomcat].[localhost].[/].[dispatcherServlet]"},"process":{"p
+$ sum by (container_name) (count_over_time({compose_service=~"spring-backend|nodejs-backend|laravel-backend"}[1m]))
+{container_name="laravel-backend"} dernier point => 5
+{container_name="node-notrace"} dernier point => 441
+{container_name="nodejs-backend"} dernier point => 3
+
+$ sum by (compose_service) (count_over_time({compose_service=~"spring-backend|nodejs-backend|laravel-backend"} |= "\"status\":500" [5m]))
+{compose_service="laravel-backend"} dernier point => 119
+{compose_service="nodejs-backend"} dernier point => 121
+{compose_service="spring-backend"} dernier point => 116
+```
+
+Remarque : la requete `count_over_time(...[1m])` porte sur 90 minutes et affiche au plus 3 series ; `node-notrace` est le conteneur temporaire de diagnostic (Node sans traces) lance pendant le scenario 1, arrete depuis.

@@ -1,0 +1,18 @@
+Benchmark texte brut contre JSON (2026-12-14 10:30 UTC), 10000 evenements identiques
+evenements status 500 attendus : 298
+
+Taille (octets) :
+  texte : brut 1687386 (1647.8 Ko), gzip 431716 (421.6 Ko)
+  JSON  : brut 2761838 (2697.1 Ko), gzip 442097 (431.7 Ko)
+  surcout JSON : brut +63.7 %, gzip +2.4 %
+  taux de compression gzip : texte 3.9x, JSON 6.2x
+
+Recherche des status 500 (mediane de 5 mesures de 10 executions, temps par execution, conteneur alpine:3.22) :
+  grep ' status=500 ' sur le texte : 80.4 ms, 298 lignes
+  grep '"status":500' sur le JSON : 178.8 ms, 298 lignes
+  jq 'select(.status == 500)'     : 252.6 ms, 298 lignes
+
+LogQL dans Loki (mediane de 5 requetes HTTP, sum(count_over_time(...[1h]))) :
+  texte, filtre de ligne |= " status=500 "   : 48.7 ms, 298 lignes
+  JSON, parseur | json | status="500"        : 49.3 ms, 298 lignes
+  JSON, filtre de ligne |= "\"status\":500" : 42.6 ms, 298 lignes

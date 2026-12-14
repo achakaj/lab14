@@ -1,20 +1,20 @@
 
-==== Verification de la stack (2026-12-14T02:51:21Z) ====
+==== Verification de la stack (2026-12-14T10:31:45Z) ====
 
 ==== Conteneurs (docker compose ps) ====
-NAME               STATUS                 PORTS
-alertmanager       Up 2 hours             127.0.0.1:9093->9093/tcp
-alloy              Up 2 hours             
-cadvisor           Up 2 hours (healthy)   8080/tcp
-grafana            Up 2 hours (healthy)   127.0.0.1:3000->3000/tcp
-laravel-backend    Up 2 hours (healthy)   127.0.0.1:8000->8000/tcp
-loki               Up 2 hours             127.0.0.1:3100->3100/tcp
-mysql              Up 2 hours (healthy)   3306/tcp, 33060/tcp
-nodejs-backend     Up 2 hours (healthy)   127.0.0.1:3001->3000/tcp
-prometheus         Up 2 hours (healthy)   127.0.0.1:9090->9090/tcp
-spring-backend     Up 2 hours (healthy)   127.0.0.1:8080->8080/tcp
-tempo              Up 2 hours             127.0.0.1:3200->3200/tcp, 127.0.0.1:4317-4318->4317-4318/tcp
-webhook-receiver   Up 2 hours             127.0.0.1:5001->5001/tcp
+NAME               STATUS                       PORTS
+alertmanager       Up 10 hours                  127.0.0.1:9093->9093/tcp
+alloy              Up 10 hours                  
+cadvisor           Up 10 hours (healthy)        8080/tcp
+grafana            Up 10 hours (healthy)        127.0.0.1:3000->3000/tcp
+laravel-backend    Up About an hour (healthy)   127.0.0.1:8000->8000/tcp
+loki               Up 10 hours                  127.0.0.1:3100->3100/tcp
+mysql              Up 10 hours (healthy)        3306/tcp, 33060/tcp
+nodejs-backend     Up 36 minutes (healthy)      127.0.0.1:3001->3000/tcp
+prometheus         Up 10 hours (healthy)        127.0.0.1:9090->9090/tcp
+spring-backend     Up 8 hours (healthy)         127.0.0.1:8080->8080/tcp
+tempo              Up 10 hours                  127.0.0.1:3200->3200/tcp, 127.0.0.1:4317-4318->4317-4318/tcp
+webhook-receiver   Up 10 hours                  127.0.0.1:5001->5001/tcp
 
 ==== Cibles Prometheus (up) ====
 {__name__="up",instance="localhost:9090",job="prometheus"} => 1
@@ -28,7 +28,7 @@ webhook-receiver   Up 2 hours             127.0.0.1:5001->5001/tcp
   -> http://127.0.0.1:8080/actuator/prometheus -> 200 text/plain;version=0.0.4;charset=utf-8
   -> http://127.0.0.1:3001/metrics -> 200 text/plain; version=0.0.4; charset=utf-8
   -> http://127.0.0.1:8000/metrics -> 200 text/plain; version=0.0.4; charset=utf-8
-  -> Spring : http_server_requests_seconds_count{application="spring-backend-api",error="none",exception="none",method="GET",outcome="SUCCESS",status="200",uri="/actuator/prometheus"} 39 http_server_requests_seconds_count{application="spring-backend-api",error="none",exception="none",method="GET",outcome="SUCCESS",status="200",uri="/api/health"} 1 
+  -> Spring : http_server_requests_seconds_count{application="spring-backend-api",error="NullPointerException",exception="NullPointerException",method="GET",outcome="SERVER_ERROR",status="500",uri="/api/debug/npe"} 591 http_server_requests_seconds_count{application="spring-backend-api",error="none",exception="none",method="GET",outcome="CLIENT_ERROR",status="404",uri="/api/products/{id}"} 75 
 
 ==== Sante des datasources Grafana (API) ====
   -> prometheus : {"details":{"application":"Prometheus","features":{"rulerApiEnabled":false}},"message":"Successfully queried the Prometheus API.","status":"OK"}

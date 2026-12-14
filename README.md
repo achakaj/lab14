@@ -326,17 +326,73 @@ Chaque script affiche ce qu'il fait et ce qu'il faut regarder, enregistre les pr
 
 Endpoints de debug : `GET /api/debug/npe` (Spring, vraie `NullPointerException`), `GET /api/debug/error` (Node et Laravel), `POST|DELETE /api/debug/memory` (Node). Ils ne sont montés que si `ENABLE_DEBUG_ENDPOINTS=true` : faux par défaut dans le code (tests unitaires à l'appui), vrai seulement dans le compose du lab, avec un commentaire qui interdit de l'activer en production. Ils restent en plus derrière la clé API.
 
-RESULTATS_SCENARIOS
+### Résultats réels des scénarios (14 décembre 2026, heures UTC)
+
+**Scénario 1, charge 100 req/s sur Node** (`docs/evidence/01-load-test.txt`, passages précédents dans `01-load-test-passage1.txt` et `01-load-test-passage2.txt`). Je l'ai lancé trois fois :
+
+| Passage | Débit servi (k6) | Pic `app:http_requests:rate1m` | Latence k6 moyenne / p95 | Échecs | Itérations abandonnées |
+|---|---|---|---|---|---|
+| 1 (08:45) | 6641 requêtes, 35,3 req/s | environ 43,5 req/s | 5,45 s / 7,88 s | 0,03 % | 11360 |
+| 2 (10:00) | 10720 requêtes, 59,2 req/s | 77,3 req/s | 3,17 s / 4,67 s | 0 % | 7281 |
+| 3 (10:06) | 10339 requêtes, 56,9 req/s | 65,7 req/s | 3,41 s / 4,69 s | 0 % | 7661 |
+
+Le dashboard Node montre bien la montée du débit sur `/api/products` (capture 03, prise pendant le passage 3), le p95 qui passe d'environ 80 ms à près de 5 s, le CPU du process à environ 0,93 cœur et un lag d'event loop p99 de 0,5 à 1,3 s. **L'API n'a pas tenu les 100 req/s** : k6 atteint sa limite de 200 VU et abandonne les itérations restantes. J'ai cherché pourquoi :
+- la machine est partagée avec d'autres projets Docker qui tournent en même temps ; la VM Docker avait un load average de 14 à 17 sur 8 vCPU pendant le passage 1 (4,6 avant le passage 2), une simple boucle shell de 300 000 itérations y prenait 4,9 s ;
+- à 50 req/s, le même service sans OpenTelemetry (conteneur temporaire `node-notrace`, `OTEL_SDK_DISABLED=true`) répondait en 241 ms de moyenne (p95 1,24 s) contre 1,0 s (p95 3,81 s) avec les traces : l'instrumentation à 100 % coûte cher sur un seul cœur ;
+- la requête `find_all` attend dans le pool MySQL (p95 SQL 2,28 s pendant la charge alors qu'elle prend quelques ms à vide).
+
+Effets réels observés pendant la charge, utiles pour la démonstration : `HighLatencyP95` (Node) est passée en firing (08:52:40, puis 10:01:39) et a atteint le webhook ; au passage 1 un scrape de Node a dépassé son timeout, d'où un `ServiceDown` Node de 23 s (08:47:17 à 08:47:40).
+
+**Scénario 2, erreurs 500** (`docs/evidence/02-error-500.txt`, `02-prometheus-alerts.json`, `02-alertmanager-alerts.json`). k6 à 6 req/s normales + 1 req/s d'erreur par API pendant 8 min, à partir de 08:55:43 : 10040 requêtes, 14,30 % en échec.
+- Les logs d'erreur des trois API sont dans Loki moins de 30 s après le début (ligne `status:500` Node et Laravel, `NullPointerException` Spring avec sa pile).
+- Part d'erreurs `app:http_error_ratio:rate5m` : node 0,143, laravel 0,143, spring 0,145 (seuil 0,05).
+- `HighErrorRate` : pending à 08:56:19 (node, laravel) et 08:56:29 (spring), firing 5 min plus tard (09:01:19 et 09:01:29), reçue par le webhook à 09:01:39 et 09:01:49.
+- Résolution : notifications `resolved` à 09:09:09 et 09:09:18, soit environ 5 min 30 s après la fin du trafic d'erreurs (k6 terminé vers 09:03:45), le temps que la fenêtre de 5 min se vide.
+
+**Scénario 3, arrêt de Laravel** (`docs/evidence/03-service-down.txt`, `03-prometheus-alerts.json`, `03-alertmanager-alerts.json`). `docker stop laravel-backend` à 09:10:41 : `up{job="laravel-app"}` passe à 0, `ServiceDown` pending à 09:10:49, firing environ 50 s après l'arrêt, webhook à 09:11:38. Après `docker start`, conteneur healthy, `up` revient à 1 et la notification `resolved` arrive à 09:13:38.
 
 ## Exercices (étape 19)
 
-EXERCICES
+### Exercice 1 : histogramme SQL sur une requête lourde
+
+- `express-api/scripts/seed-sales.js` remplit la table `sales` avec 200 000 lignes (générateur pseudo-aléatoire déterministe, 26,8 s).
+- `GET /api/stats/sales-by-category?days=365` : `GROUP BY` par catégorie avec `LEFT JOIN` sur `products`, chiffre d'affaires, panier moyen, nombre de produits.
+- Mesure avec `nodejs_sql_query_duration_seconds{query="sales_by_category"}` (label à faible cardinalité, un nom fixe par requête, buckets jusqu'à 30 s), affiché dans le dashboard Node (panneaux "Exercice 1 : duree SQL p95 par requete" et "Exercice 1 : duree SQL moyenne et debit").
+- Mesures réelles (`docs/evidence/05-sql-exercise.txt`) : la requête seule prend 1,4 à 2,2 s dans MySQL, un `curl` 1,47 s. k6 avec 1 utilisateur séquentiel pendant 2 min : 28 requêtes, 100 % OK, moyenne 3,37 s, médiane 2,68 s, p95 5,89 s, max 11,57 s. Côté Prometheus : 29 exécutions, moyenne 3,30 s, p50 2,78 s, p95 9,6 s (interpolé dans le bucket 5 à 10 s, donc moins précis que k6).
+- Premier essai à 2 req/s : MySQL saturé (moyenne 76 s, 40 timeouts), les requêtes s'empilaient. J'ai gardé 1 VU séquentiel et j'ai élargi les buckets jusqu'à 30 s. Cette requête a déclenché pour de vrai `HighLatencyP95` sur Node (09:39:34, résolue 09:44:59).
+
+### Exercice 2 : alerte mémoire au dessus de 85 % pendant 2 minutes
+
+`scripts/04-memory-85.sh` alloue 10 Mo toutes les 16 s dans `nodejs-backend` (limite 256 Mo) via `POST /api/debug/memory`, jusqu'à dépasser 0,92 de la limite, attend l'alerte Grafana, prend les captures puis libère la mémoire (`docs/evidence/04-memory-85.txt`). Deux passages réels :
+
+| Passage | Ratio avant / après | Grafana `Alerting` | Webhook firing | Résolution |
+|---|---|---|---|---|
+| 1 (09:14:55) | 0,209 / 0,920 | 09:22:30 | 09:22:40 | 09:25:10 (ratio 0,142) |
+| 2 (09:40:16) | 0,159 / 0,941 | 09:50:50 | 09:51:02 | 09:56:00 (ratio 0,093) |
+
+Après `DELETE /api/debug/memory`, V8 libère les buffers mais le RSS ne redescend pas (0,94 de la limite) : le script redémarre alors le conteneur, ce qui est aussi ce qu'on ferait en production. Ce redémarrage a lui-même provoqué un `ServiceDown` Node le temps que le conteneur revienne.
+
+### Exercice 3 : logs texte contre logs JSON
+
+Réponse argumentée avec des mesures réelles dans [docs/REFLEXION.md](docs/REFLEXION.md) (benchmark `scripts/log-format-benchmark.py`, résultat dans `docs/evidence/06-log-format-benchmark.txt`).
 
 ## Captures d'écran
 
 Prises par `scripts/capture-screenshots.py` (Playwright, Chromium headless, connexion à Grafana avec les identifiants du `.env`) **pendant** les scénarios, au moment où l'alerte était active. Aucune image n'est retouchée ou fabriquée.
 
-CAPTURES
+| Fichier | Moment de la capture |
+|---|---|
+| `01-prometheus-targets-up.png` | Status > Targets, les 6 cibles UP (08:43) |
+| `02-grafana-spring-dashboard.png` | dashboard Spring avec trafic (08:44) |
+| `03-grafana-node-dashboard.png` | dashboard Node **pendant** la charge k6 du passage 3 du scénario 1 (10:09) |
+| `04-grafana-laravel-dashboard.png` | dashboard Laravel avec trafic (08:44) |
+| `05-loki-explore-logs.png` | Explore Loki, logs des trois API (08:45) |
+| `06-tempo-trace.png` | trace Node de 15 spans dans Tempo (08:45) |
+| `07-alert-high-error-rate-firing-prometheus.png`, `-alertmanager.png`, `-grafana.png`, `-webhook.png`, `07-alert-high-error-rate-overview-dashboard.png` | `HighErrorRate` en firing sur les trois API (09:02 à 09:03) |
+| `08-alert-service-down-laravel-prometheus.png`, `-targets.png`, `-alertmanager.png` | Laravel arrêté, `ServiceDown` en firing (09:12 à 09:13) |
+| `09-alert-memory-85-grafana.png`, `09-alert-memory-85-webhook.png` | `ContainerMemoryAbove85` en Alerting et notification reçue (09:52 à 09:53) |
+| `09-alert-memory-85-dashboard-historique.png` | panneau "Pourcentage de la limite mémoire" de Node sur 09:12 à 09:58 : les deux pics au dessus de 85 % (**prise après l'épisode**, sur la plage historique, la capture prise pendant l'alerte montrait encore l'écran de chargement) |
+| `10-alert-resolved-prometheus.png`, `10-alert-resolved-webhook.png` | après redémarrage de Laravel, alerte inactive et notifications `resolved` (09:14) |
 
 ## Livrables et grille de notation (étape 20)
 
@@ -356,7 +412,27 @@ CAPTURES
 
 ## État des 21 étapes
 
-ETAPES
+| Étape | Contenu | État |
+|---|---|---|
+| 1 | Prérequis (Docker, Compose v2, k6 en image, ports libres) | OK |
+| 2 et 3 | Concepts, architecture, schéma Mermaid, conflit de port 3000 | OK, corrigé (Express publié sur 3001) |
+| 4 | Spring : Actuator, Micrometer Prometheus, histogrammes | OK |
+| 5 | Node : prom-client, labels de route, histogramme ajouté | OK, corrigé (timeout, cardinalité) |
+| 6 | Laravel : promphp + APCu, middleware, /metrics, SQL | OK, corrigé (paquet du lab remplacé) |
+| 7 | prometheus.yml (6 jobs, règles, alerting) | OK, promtool SUCCESS, 6 cibles UP |
+| 8 | PromQL réécrit + règles unifiées `app:*` | OK, corrigé, sortie réelle dans `docs/PROMQL.md` |
+| 9 | Compose complet, limites mémoire, ports en 127.0.0.1, secrets dans `.env` | OK, corrigé |
+| 10 | Datasources provisionnées (uids fixes, liens logs/traces) | OK, santé vérifiée par l'API |
+| 11 et 12 | 4 dashboards JSON provisionnés | OK |
+| 13 | Loki + Alloy (Promtail remplacé) | OK, ajouté |
+| 14 | Logs JSON structurés dans les trois API | OK, corrigé (log à la fin de la requête) |
+| 15 | LogQL | OK, corrigé, sortie réelle dans `docs/LOGQL.md` |
+| 16 | Tempo + OpenTelemetry (Spring, Node) | OK ; Laravel hors périmètre (optionnel) |
+| 17 | Alertes Prometheus/Alertmanager + alerte Grafana mémoire | OK, promtool et amtool SUCCESS |
+| 18 | 3 scénarios scriptés avec preuves | OK ; scénario 1 limité à environ 60 req/s par la machine (voir plus haut) |
+| 19 | Exercices SQL, mémoire, réflexion | OK, mesures réelles |
+| 20 | Livrables, grille, archive, captures | OK |
+| 21 | Suite (OAuth2/OIDC, Kubernetes, SLO, routage) | OK |
 
 ## Problèmes connus du lab et corrections
 
@@ -389,12 +465,16 @@ Problèmes supplémentaires rencontrés pendant le lab :
 | Spring : une trace Tempo par scrape Prometheus et par healthcheck | `ObservationPredicate` qui ignore `/actuator/**` et `/health` |
 | Laravel loggue le niveau `warning` (Monolog), Node `warn` | Le panneau de logs d'erreur filtre `level=~"error|warn|warning"` |
 | `php artisan test` affiche des avertissements `file_get_contents` liés au chemin accentué du dossier sous Windows (Collision) | Tests lancés avec `php vendor/bin/phpunit` : 12 tests, 55 assertions, OK |
-| Après la fin du trafic d'erreurs, `app:http_error_ratio:rate5m` reste à 14 % (numérateur et dénominateur décroissent ensemble) | Normal : l'alerte se résout quand la fenêtre de 5 min ne contient plus de requêtes (ou dès qu'il y a de nouveau du trafic sain). Mesuré : résolution 5 min 20 s après la fin |
+| Après la fin du trafic d'erreurs, `app:http_error_ratio:rate5m` reste à 14 % (numérateur et dénominateur décroissent ensemble) | Normal : l'alerte se résout quand la fenêtre de 5 min ne contient plus de requêtes (ou dès qu'il y a de nouveau du trafic sain). Mesuré : résolution environ 5 min 30 s après la fin |
 | `python3` sous Windows est un raccourci du Microsoft Store qui ne fait rien | Les scripts testent `python3 -c ""` et se rabattent sur `python` |
 
 ## Ce qui n'a pas pu être fait ou mesuré proprement
 
-NONFAIT
+- **100 req/s non atteints au scénario 1** : la machine fait tourner d'autres projets Docker en même temps, la VM était très chargée ; Node plafonne vers 60 req/s avec les traces à 100 %. Les chiffres sont ceux mesurés, je ne les ai pas arrangés. Sur une machine libre, ou avec un échantillonnage de traces plus faible, il faudrait relancer `scripts/01-load-test.sh`.
+- **Pas de traces pour Laravel** : optionnel dans le lab, ses logs portent un `request_id` mais pas de `trace_id`.
+- **Capture 09 du dashboard** : prise après l'épisode, sur la plage horaire historique (voir le tableau des captures) ; les captures 09 de Grafana et du webhook, elles, ont été prises pendant que l'alerte était active.
+- **Slack ou Discord** : pas testé (pas de compte ni d'URL de webhook) ; seul l'exemple en commentaire est fourni, tout passe par le récepteur local.
+- Les temps grep et jq de l'exercice 3 sont mesurés dans un conteneur sur cette même VM chargée : les valeurs absolues sont à prendre avec prudence, les ordres de grandeur entre outils restent comparables.
 
 ## Suite (étape 21)
 

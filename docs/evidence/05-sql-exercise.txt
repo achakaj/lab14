@@ -1,0 +1,46 @@
+
+==== Exercice 1 : seed de la table sales (200000 lignes) ====
+Table sales deja remplie (200000 lignes), rien a faire
+
+==== Un appel de l'endpoint ====
+{"days":365,"categories":[{"category":"bureau","orders":13649,"units":40954,"revenue":10584732.2,"avg_order":775.5,"products":3,"sample_product":"Souris sans fil"},{"category":"audio","orders":13431,"units":40347,"revenue":10377669.51,"avg_order":772.67,"products":3,"sample_product":"Souris sans fil"},{"category":"reseau","orders":12862,"units":39839,"revenue":10051140.45,"avg_order":781.46,"produ
+  temps total curl : 1.470751 s
+
+==== Mesures Prometheus (2026-12-14T09:39:40Z) ====
+  -> p50 et p95 par requete sur les 3 dernieres minutes (s) :
+{query="sales_by_category"} => 2.7777777777777777
+{query="sales_by_category"} => 9.599999999999998
+  -> moyenne par requete depuis le demarrage du conteneur (s) :
+{query="sales_by_category"} => 3.300140685758621
+  -> nombre d'executions :
+{query="sales_by_category"} => 29
+
+==== Resume k6 ====
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 28      0.228329/s
+    checks_succeeded...: 100.00% 28 out of 28
+    checks_failed......: 0.00%   0 out of 28
+
+    ✓ status 200
+
+    HTTP
+    http_req_duration..............: avg=3.37s min=1.25s med=2.68s max=11.57s p(90)=5.51s p(95)=5.89s
+      { expected_response:true }...: avg=3.37s min=1.25s med=2.68s max=11.57s p(90)=5.51s p(95)=5.89s
+    http_req_failed................: 0.00%  0 out of 28
+    http_reqs......................: 28     0.228329/s
+
+    EXECUTION
+    iteration_duration.............: avg=4.38s min=2.25s med=3.68s max=12.57s p(90)=6.55s p(95)=6.89s
+    iterations.....................: 28     0.228329/s
+    vus............................: 1      min=1       max=1
+    vus_max........................: 1      min=1       max=1
+
+    NETWORK
+    data_received..................: 40 kB  322 B/s
+    data_sent......................: 4.7 kB 38 B/s
+
+
+

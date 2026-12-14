@@ -131,8 +131,12 @@ def run(ids):
                 s.shot(f"{AM}/#/alerts", "08-alert-service-down-laravel-alertmanager")
             elif i == "09":
                 s.shot(f"{GRAFANA}/alerting/list?search=ContainerMemory", "09-alert-memory-85-grafana", wait=10, grafana=True)
-                s.shot(dash("nodejs-backend-overview", 15, "&viewPanel=panel-27"), "09-alert-memory-85-dashboard", wait=10, grafana=True)
+                s.shot(dash("nodejs-backend-overview", 15, "&viewPanel=panel-27"), "09-alert-memory-85-dashboard", wait=25, grafana=True)
                 s.shot(f"{WEBHOOK}/", "09-alert-memory-85-webhook")
+            elif i == "09-history":
+                # meme panneau, fenetre fixe passee en argument (FROM_MS, TO_MS) : pour revoir un episode termine
+                rng = f"{GRAFANA}/d/nodejs-backend-overview?orgId=1&from={os.environ['FROM_MS']}&to={os.environ['TO_MS']}&viewPanel=panel-27"
+                s.shot(rng, "09-alert-memory-85-dashboard-historique", wait=25, grafana=True)
             elif i == "10":
                 s.shot(f"{PROM}/alerts", "10-alert-resolved-prometheus", full=True)
                 s.shot(f"{WEBHOOK}/", "10-alert-resolved-webhook")

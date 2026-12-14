@@ -1,20 +1,24 @@
 
-==== Exercice 2 : memoire de nodejs-backend (2026-12-14T09:14:55Z) ====
+==== Exercice 2 : memoire de nodejs-backend (2026-12-14T09:40:16Z) ====
   -> limite : {} => 268435456
-  -> ratio avant : 0.2093353271484375
-  -> ratio apres allocation : 0.9202117919921875
+  -> ratio avant : 0.1585235595703125
+  -> ratio apres allocation : 0.9408416748046875
 
 ==== Attente de l'alerte Grafana ContainerMemoryAbove85 (for: 2m) ====
 
-==== Etat des regles Grafana (2026-12-14T09:22:59Z) ====
+==== Etat des regles Grafana (2026-12-14T09:51:22Z) ====
 regle ContainerMemoryAbove85 : etat=firing sante=ok
-   Alerting   name=nodejs-backend valeur=1e+00 activeAt=2026-12-14T09:22:30Z
+   Alerting   name=nodejs-backend valeur=1e+00 activeAt=2026-12-14T09:50:50Z
    Normal     name=laravel-backend valeur= activeAt=2026-12-14T09:13:20Z
    Normal     name=mysql valeur= activeAt=2026-12-14T01:05:20Z
    Normal     name=spring-backend valeur= activeAt=2026-12-14T02:47:10Z
-  -> ratio : 0.917022705078125
+  -> ratio : 0.94085693359375
 
 ==== Webhook (notification Grafana) ====
+2026-12-14T09:51:02Z grafana      firing    ContainerMemoryAbove85   nodejs-backend
+2026-12-14T09:44:59Z alertmanager resolved  HighLatencyP95           node
+2026-12-14T09:39:34Z alertmanager firing    HighLatencyP95           node
+2026-12-14T09:25:10Z grafana      resolved  ContainerMemoryAbove85   nodejs-backend
 2026-12-14T09:22:40Z grafana      firing    ContainerMemoryAbove85   nodejs-backend
 2026-12-14T09:13:38Z alertmanager resolved  ServiceDown              laravel
 2026-12-14T09:11:38Z alertmanager firing    ServiceDown              laravel
@@ -38,18 +42,23 @@ regle ContainerMemoryAbove85 : etat=firing sante=ok
 2026-12-14T01:00:00Z alertmanager firing    ServiceDown              spring
 
 ==== Liberation de la memoire ====
-{"released_mb":190}  -> la memoire n'est pas rendue au systeme (0.9171905517578125) : redemarrage du conteneur
+{"released_mb":200}  -> la memoire n'est pas rendue au systeme (0.940765380859375) : redemarrage du conteneur
 nodejs-backend
 
-==== Apres resolution (2026-12-14T09:25:36Z) ====
-  -> ratio : 0.1421661376953125
+==== Apres resolution (2026-12-14T09:56:05Z) ====
+  -> ratio : 0.09295654296875
 regle ContainerMemoryAbove85 : etat=inactive sante=ok
    Normal     name=laravel-backend valeur= activeAt=2026-12-14T09:13:20Z
    Normal     name=mysql valeur= activeAt=2026-12-14T01:05:20Z
    Normal     name=spring-backend valeur= activeAt=2026-12-14T02:47:10Z
-   Normal     name=nodejs-backend valeur= activeAt=2026-12-14T09:25:00Z
+   Normal     name=nodejs-backend valeur= activeAt=2026-12-14T09:55:30Z
 
 ==== Webhook ====
+2026-12-14T09:56:00Z grafana      resolved  ContainerMemoryAbove85   nodejs-backend
+2026-12-14T09:55:58Z alertmanager firing    ServiceDown              node
+2026-12-14T09:51:02Z grafana      firing    ContainerMemoryAbove85   nodejs-backend
+2026-12-14T09:44:59Z alertmanager resolved  HighLatencyP95           node
+2026-12-14T09:39:34Z alertmanager firing    HighLatencyP95           node
 2026-12-14T09:25:10Z grafana      resolved  ContainerMemoryAbove85   nodejs-backend
 2026-12-14T09:22:40Z grafana      firing    ContainerMemoryAbove85   nodejs-backend
 2026-12-14T09:13:38Z alertmanager resolved  ServiceDown              laravel

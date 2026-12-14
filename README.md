@@ -401,7 +401,7 @@ Prises par `scripts/capture-screenshots.py` (Playwright, Chromium headless, conn
 - (c) `observability/prometheus/prometheus.yml`, `observability/prometheus/rules/`, `observability/alertmanager/alertmanager.yml` ;
 - (d) dashboards exportés en JSON : `observability/grafana/dashboards/` ;
 - (e) ce README ;
-- (f) `scripts/make-archive.sh` produit `lab14.zip` (sans `node_modules`, `vendor`, `target`, `.git`, `.env`, volumes, logs) puis vérifie qu'aucune valeur secrète du `.env` ne s'y trouve. ARCHIVE
+- (f) `scripts/make-archive.sh` produit `lab14.zip` (sans `node_modules`, `vendor`, `target`, `.git`, `.env`, volumes, logs) puis vérifie qu'aucune valeur secrète du `.env` ne s'y trouve. Exécuté le 14 décembre 2026 : 218 fichiers, 2,2 Mo, dont les 4 dashboards JSON et les 19 captures ; aucun fichier interdit, aucune valeur du `.env` retrouvée. Le zip n'est pas versionné (il est dans `.gitignore`), il se régénère avec le script.
 
 | Critère (20 points) | Points | Fichiers |
 |---|---|---|

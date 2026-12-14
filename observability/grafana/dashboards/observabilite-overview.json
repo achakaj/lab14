@@ -855,7 +855,7 @@
     {
       "id": 52,
       "type": "logs",
-      "title": "Logs d'erreur des trois API (Loki, level error ou warn)",
+      "title": "Logs d'erreur des trois API (Loki, level error, warn ou warning)",
       "datasource": {
         "type": "loki",
         "uid": "loki"
@@ -880,7 +880,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "{compose_service=~\"spring-backend|nodejs-backend|laravel-backend\", level=~\"error|warn\"}",
+          "expr": "{compose_service=~\"spring-backend|nodejs-backend|laravel-backend\", level=~\"error|warn|warning\"}",
           "refId": "A",
           "queryType": "range",
           "editorMode": "code"

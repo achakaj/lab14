@@ -1,0 +1,13 @@
+# secrets et fichiers locaux
+.env
+*.local.json
+node_modules/
+vendor/
+target/
+# archive du rendu (produite par scripts/make-archive.sh)
+lab14.zip
+# fichiers temporaires des scripts
+scripts/.tmp/
+docs/evidence/tmp/
+*.log
+__pycache__/

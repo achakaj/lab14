@@ -1,4 +1,4 @@
-# Image de l'API Express (Lab 11)
+# Image de l'API Express (Lab 11, instrumentee pour le lab 14)
 # Pas de "npm run build" : une app Express simple n'a pas d'etape de build.
 FROM node:22-alpine
 
@@ -10,8 +10,10 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 
 # code source (voir .dockerignore pour ce qui est exclu)
-COPY --chown=node:node app.js server.js openapi.yaml ./
+COPY --chown=node:node app.js server.js tracing.js openapi.yaml ./
 COPY --chown=node:node src ./src
+# script de seed de l'exercice 1 (table sales)
+COPY --chown=node:node scripts ./scripts
 
 # utilisateur non root fourni par l'image officielle
 USER node
@@ -23,4 +25,5 @@ HEALTHCHECK --interval=10s --timeout=3s --start-period=20s --retries=5 \
   CMD ["wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/health"]
 
 # vrai point d'entree du projet (et pas src/index.js)
-CMD ["node", "server.js"]
+# tracing.js est charge avant tout le reste pour instrumenter http, express et mysql2
+CMD ["node", "--require", "./tracing.js", "server.js"]

@@ -1,5 +1,6 @@
 // Acces aux donnees MySQL pour la table products
 const { getPool } = require('./db');
+const { timeSql } = require('./observability/metrics');
 
 const SEED = [
   ['Souris sans fil', 24.9],
@@ -23,27 +24,27 @@ function mysqlRepository() {
       }
     },
     async findAll() {
-      const [rows] = await getPool().query('SELECT id, name, price FROM products ORDER BY id');
+      const [rows] = await timeSql('find_all', () => getPool().query('SELECT id, name, price FROM products ORDER BY id'));
       return rows;
     },
     async findById(id) {
-      const [rows] = await getPool().query('SELECT id, name, price FROM products WHERE id = ?', [id]);
+      const [rows] = await timeSql('find_by_id', () => getPool().query('SELECT id, name, price FROM products WHERE id = ?', [id]));
       return rows[0] || null;
     },
     async create({ name, price }) {
-      const [res] = await getPool().query('INSERT INTO products (name, price) VALUES (?, ?)', [name, price]);
+      const [res] = await timeSql('insert', () => getPool().query('INSERT INTO products (name, price) VALUES (?, ?)', [name, price]));
       return this.findById(res.insertId);
     },
     async update(id, { name, price }) {
-      const [res] = await getPool().query('UPDATE products SET name = ?, price = ? WHERE id = ?', [name, price, id]);
+      const [res] = await timeSql('update', () => getPool().query('UPDATE products SET name = ?, price = ? WHERE id = ?', [name, price, id]));
       return res.affectedRows ? this.findById(id) : null;
     },
     async updatePrice(id, price) {
-      const [res] = await getPool().query('UPDATE products SET price = ? WHERE id = ?', [price, id]);
+      const [res] = await timeSql('update_price', () => getPool().query('UPDATE products SET price = ? WHERE id = ?', [price, id]));
       return res.affectedRows ? this.findById(id) : null;
     },
     async remove(id) {
-      const [res] = await getPool().query('DELETE FROM products WHERE id = ?', [id]);
+      const [res] = await timeSql('delete', () => getPool().query('DELETE FROM products WHERE id = ?', [id]));
       return res.affectedRows > 0;
     },
   };

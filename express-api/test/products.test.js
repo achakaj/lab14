@@ -1,4 +1,6 @@
 // Tests Mocha + Supertest : depot en memoire, jamais la base de dev
+// pas de logs JSON pendant les tests
+process.env.LOG_LEVEL = 'silent';
 const assert = require('assert');
 const request = require('supertest');
 const { createApp } = require('../app');
@@ -85,5 +87,38 @@ describe('Product API Express', () => {
     const res = await request(app).get('/api-docs.json').expect(200);
     assert.strictEqual(res.body.info.version, '1.0');
     await request(app).get('/api-docs/').expect(200);
+  });
+
+  // lab 14 : instrumentation
+  it('GET /metrics expose les metriques au format Prometheus', async () => {
+    await request(app).get('/api/products/1').set(auth).expect(200);
+    await request(app).get('/api/products/2').set(auth).expect(200);
+    const res = await request(app).get('/metrics').expect(200);
+    assert.match(res.headers['content-type'], /text\/plain/);
+    assert.match(res.text, /nodejs_http_requests_total\{.*route="\/api\/products\/:id".*\}/);
+    assert.match(res.text, /nodejs_http_request_duration_seconds_bucket/);
+    assert.match(res.text, /nodejs_eventloop_lag_seconds/);
+    // jamais l'URL brute avec l'id dans le label route
+    assert.doesNotMatch(res.text, /route="\/api\/products\/1"/);
+  });
+
+  it('les endpoints de debug sont absents par defaut', async () => {
+    await request(app).get('/api/debug/error').set(auth).expect(404);
+  });
+
+  it('endpoint de debug actif seulement si demande : 500 JSON', async () => {
+    const dbg = createApp({ apiKey: KEY, repo: memoryRepository([]), debugEndpoints: true });
+    const res = await request(dbg).get('/api/debug/error').set(auth).expect(500);
+    assert.strictEqual(res.body.status, 500);
+  });
+
+  it('METRICS_TOKEN : /metrics exige le Bearer si un jeton est configure', async () => {
+    const secured = createApp({ apiKey: KEY, metricsToken: 'jeton-test', repo: memoryRepository([]) });
+    await request(secured).get('/metrics').expect(401);
+    await request(secured).get('/metrics').set('Authorization', 'Bearer jeton-test').expect(200);
+  });
+
+  it('/api/health est public', async () => {
+    await request(app).get('/api/health').expect(200);
   });
 });

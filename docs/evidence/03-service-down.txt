@@ -1,0 +1,65 @@
+
+==== Scenario 3 : docker stop laravel-backend (2026-12-14T09:10:41Z) ====
+  -> up avant : {__name__="up",app="laravel",instance="laravel-backend:8000",job="laravel-app"} => 1
+laravel-backend
+  -> ServiceDown : firing apres 50s
+
+==== ServiceDown en firing (2026-12-14T09:12:08Z) ====
+  -> up apres l'arret : {__name__="up",app="laravel",instance="laravel-backend:8000",job="laravel-app"} => 0
+
+==== Alertes Prometheus ====
+firing   ServiceDown     app=laravel  job=laravel-app  activeAt=2026-12-14T09:10:49.593644432Z value=0e+00
+
+==== Alertes Alertmanager ====
+active     ServiceDown     app=laravel  job=laravel-app  startsAt=2026-12-14T09:11:19.593Z
+
+==== Webhook ====
+2026-12-14T09:11:38Z alertmanager firing    ServiceDown              laravel
+2026-12-14T09:09:18Z alertmanager resolved  HighErrorRate            spring
+2026-12-14T09:09:09Z alertmanager resolved  HighErrorRate            node
+2026-12-14T09:09:09Z alertmanager resolved  HighErrorRate            laravel
+2026-12-14T09:01:49Z alertmanager firing    HighErrorRate            spring
+2026-12-14T09:01:39Z alertmanager firing    HighErrorRate            node
+2026-12-14T09:01:39Z alertmanager firing    HighErrorRate            laravel
+2026-12-14T08:56:40Z alertmanager resolved  HighLatencyP95           node
+2026-12-14T08:52:40Z alertmanager firing    HighLatencyP95           node
+2026-12-14T08:47:40Z alertmanager resolved  ServiceDown              node
+2026-12-14T08:47:17Z alertmanager firing    ServiceDown              node
+2026-12-14T02:57:24Z alertmanager resolved  ServiceDown              spring
+2026-12-14T02:55:24Z alertmanager firing    ServiceDown              spring
+2026-12-14T02:45:56Z alertmanager resolved  ServiceDown              spring
+2026-12-14T01:06:00Z alertmanager resolved  ServiceDown              node
+2026-12-14T01:06:00Z alertmanager resolved  ServiceDown              laravel
+2026-12-14T01:00:00Z alertmanager firing    ServiceDown              laravel
+2026-12-14T01:00:00Z alertmanager firing    ServiceDown              node
+2026-12-14T01:00:00Z alertmanager firing    ServiceDown              spring
+
+==== Redemarrage de laravel-backend ====
+laravel-backend
+  -> etat du conteneur : healthy
+  -> ServiceDown : inactive apres 10s
+
+==== Apres resolution (2026-12-14T09:14:25Z) ====
+  -> up : {__name__="up",app="laravel",instance="laravel-backend:8000",job="laravel-app"} => 1
+
+==== Webhook (firing puis resolved) ====
+2026-12-14T09:13:38Z alertmanager resolved  ServiceDown              laravel
+2026-12-14T09:11:38Z alertmanager firing    ServiceDown              laravel
+2026-12-14T09:09:18Z alertmanager resolved  HighErrorRate            spring
+2026-12-14T09:09:09Z alertmanager resolved  HighErrorRate            node
+2026-12-14T09:09:09Z alertmanager resolved  HighErrorRate            laravel
+2026-12-14T09:01:49Z alertmanager firing    HighErrorRate            spring
+2026-12-14T09:01:39Z alertmanager firing    HighErrorRate            node
+2026-12-14T09:01:39Z alertmanager firing    HighErrorRate            laravel
+2026-12-14T08:56:40Z alertmanager resolved  HighLatencyP95           node
+2026-12-14T08:52:40Z alertmanager firing    HighLatencyP95           node
+2026-12-14T08:47:40Z alertmanager resolved  ServiceDown              node
+2026-12-14T08:47:17Z alertmanager firing    ServiceDown              node
+2026-12-14T02:57:24Z alertmanager resolved  ServiceDown              spring
+2026-12-14T02:55:24Z alertmanager firing    ServiceDown              spring
+2026-12-14T02:45:56Z alertmanager resolved  ServiceDown              spring
+2026-12-14T01:06:00Z alertmanager resolved  ServiceDown              node
+2026-12-14T01:06:00Z alertmanager resolved  ServiceDown              laravel
+2026-12-14T01:00:00Z alertmanager firing    ServiceDown              laravel
+2026-12-14T01:00:00Z alertmanager firing    ServiceDown              node
+2026-12-14T01:00:00Z alertmanager firing    ServiceDown              spring

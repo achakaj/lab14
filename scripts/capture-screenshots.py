@@ -131,7 +131,7 @@ def run(ids):
                 s.shot(f"{AM}/#/alerts", "08-alert-service-down-laravel-alertmanager")
             elif i == "09":
                 s.shot(f"{GRAFANA}/alerting/list?search=ContainerMemory", "09-alert-memory-85-grafana", wait=10, grafana=True)
-                s.shot(dash("nodejs-backend-overview", 15, "&viewPanel=panel-14"), "09-alert-memory-85-dashboard", wait=10, grafana=True)
+                s.shot(dash("nodejs-backend-overview", 15, "&viewPanel=panel-27"), "09-alert-memory-85-dashboard", wait=10, grafana=True)
                 s.shot(f"{WEBHOOK}/", "09-alert-memory-85-webhook")
             elif i == "10":
                 s.shot(f"{PROM}/alerts", "10-alert-resolved-prometheus", full=True)

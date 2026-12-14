@@ -1,0 +1,65 @@
+
+==== Scenario 1 : charge constante 100 req/s pendant 3m sur nodejs-backend (2026-12-14T10:00:26Z) ====
+  -> Compteur avant : (aucune serie)
+  -> Ouvrir Grafana > Projet Backend - Observabilite > Node.js Backend Overview
+
+==== Pendant la charge (apres 150 s) ====
+  -> Debit Node par route (req/s, rate 1m) :
+{route="/health"} => 0.08003681693579047
+{route="/api/products"} => 71.83304319987195
+  -> Regle unifiee app:http_requests:rate1m :
+{__name__="app:http_requests:rate1m",app="node"} => 71.65015510857602
+{__name__="app:http_requests:rate1m",app="spring"} => 0
+  -> Latence p95 Node (s) :
+{} => 4.748460246360583
+  -> Event loop lag (s) :
+{__name__="nodejs_eventloop_lag_seconds",app="node",application="nodejs-backend-api",instance="nodejs-backend:3000",job="nodejs-app"} => 0.019781395
+  -> CPU du process Node (coeurs) :
+{app="node",application="nodejs-backend-api",instance="nodejs-backend:3000",job="nodejs-app"} => 0.9635146338047892
+
+==== Apres le test ====
+  -> Debit maximal observe (max_over_time de la regle 1m sur 5 min) :
+{app="node"} => 77.26008762278192
+  -> Compteur apres : (aucune serie)
+
+==== Resume k6 ====
+time="2026-12-14T10:00:36Z" level=warning msg="Insufficient VUs, reached 200 active VUs and cannot initialize more" executor=constant-arrival-rate scenario=constant_100_rps
+
+
+  █ THRESHOLDS 
+
+    http_req_duration
+    ✗ 'p(95)<500' p(95)=4.67s
+
+    http_req_failed
+    ✓ 'rate<0.01' rate=0.00%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 10720   59.165068/s
+    checks_succeeded...: 100.00% 10720 out of 10720
+    checks_failed......: 0.00%   0 out of 10720
+
+    ✓ status 200
+
+    HTTP
+    http_req_duration..............: avg=3.17s min=3.11ms med=2.86s max=43.63s p(90)=4.04s p(95)=4.67s
+      { expected_response:true }...: avg=3.17s min=3.11ms med=2.86s max=43.63s p(90)=4.04s p(95)=4.67s
+    http_req_failed................: 0.00%  0 out of 10720
+    http_reqs......................: 10720  59.165068/s
+
+    EXECUTION
+    dropped_iterations.............: 7281   40.184782/s
+    iteration_duration.............: avg=3.17s min=3.44ms med=2.86s max=43.66s p(90)=4.05s p(95)=4.67s
+    iterations.....................: 10720  59.165068/s
+    vus............................: 74     min=0          max=200
+    vus_max........................: 200    min=52         max=200
+
+    NETWORK
+    data_received..................: 4.3 MB 24 kB/s
+    data_sent......................: 1.5 MB 8.5 kB/s
+
+
+
+time="2026-12-14T10:03:33Z" level=error msg="thresholds on metrics 'http_req_duration' have been crossed"

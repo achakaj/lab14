@@ -1,71 +1,65 @@
 
-==== Scenario 1 : charge constante 100 req/s pendant 3m sur nodejs-backend (2026-12-14T08:45:56Z) ====
-  -> Compteur avant : (aucune serie)
+==== Scenario 1 : charge constante 100 req/s pendant 3m sur nodejs-backend (2026-12-14T10:06:07Z) ====
+  -> Compteur avant : {} => 10720
   -> Ouvrir Grafana > Projet Backend - Observabilite > Node.js Backend Overview
 
 ==== Pendant la charge (apres 150 s) ====
   -> Debit Node par route (req/s, rate 1m) :
-{route="/health"} => 0.07990571126071237
-{route="/api/products/"} => 43.54861263708824
-{route="/api/products/:id"} => 0
-{route="/api/health"} => 0
+{route="/health"} => 0.08016032064128258
+{route="/api/products"} => 63.72745490981965
   -> Regle unifiee app:http_requests:rate1m :
-{__name__="app:http_requests:rate1m",app="node"} => 43.54861263708823
-{__name__="app:http_requests:rate1m",app="laravel"} => 0
+{__name__="app:http_requests:rate1m",app="node"} => 56.52191219201528
 {__name__="app:http_requests:rate1m",app="spring"} => 0
   -> Latence p95 Node (s) :
-{} => 5
+{} => 4.900179051029544
   -> Event loop lag (s) :
-{__name__="nodejs_eventloop_lag_seconds",app="node",application="nodejs-backend-api",instance="nodejs-backend:3000",job="nodejs-app"} => 0.041538736
+{__name__="nodejs_eventloop_lag_seconds",app="node",application="nodejs-backend-api",instance="nodejs-backend:3000",job="nodejs-app"} => 0.019272436
   -> CPU du process Node (coeurs) :
-{app="node",application="nodejs-backend-api",instance="nodejs-backend:3000",job="nodejs-app"} => 0.7725268448983675
+{app="node",application="nodejs-backend-api",instance="nodejs-backend:3000",job="nodejs-app"} => 0.9290243091043915
 
 ==== Apres le test ====
   -> Debit maximal observe (max_over_time de la regle 1m sur 5 min) :
-{app="node"} => 43.54861263708823
-  -> Compteur apres : (aucune serie)
+{app="node"} => 65.71302640541732
+  -> Compteur apres : {} => 21059
 
 ==== Resume k6 ====
-time="2026-12-14T08:46:20Z" level=warning msg="Insufficient VUs, reached 200 active VUs and cannot initialize more" executor=constant-arrival-rate scenario=constant_100_rps
-time="2026-12-14T08:47:20Z" level=warning msg="Request Failed" error="Get \"http://nodejs-backend:3000/api/products\": request timeout"
-time="2026-12-14T08:47:20Z" level=warning msg="Request Failed" error="Get \"http://nodejs-backend:3000/api/products\": request timeout"
+time="2026-12-14T10:06:20Z" level=warning msg="Insufficient VUs, reached 200 active VUs and cannot initialize more" executor=constant-arrival-rate scenario=constant_100_rps
 
 
   █ THRESHOLDS 
 
     http_req_duration
-    ✗ 'p(95)<500' p(95)=7.88s
+    ✗ 'p(95)<500' p(95)=4.69s
 
     http_req_failed
-    ✓ 'rate<0.01' rate=0.03%
+    ✓ 'rate<0.01' rate=0.00%
 
 
   █ TOTAL RESULTS 
 
-    checks_total.......: 6641   35.288383/s
-    checks_succeeded...: 99.96% 6639 out of 6641
-    checks_failed......: 0.03%  2 out of 6641
+    checks_total.......: 10339   56.91716/s
+    checks_succeeded...: 100.00% 10339 out of 10339
+    checks_failed......: 0.00%   0 out of 10339
 
-    ✗ status 200
-      ↳  99% — ✓ 6639 / ✗ 2
+    ✓ status 200
 
     HTTP
-    http_req_duration..............: avg=5.45s min=286.28ms med=4.44s max=59.98s p(90)=6.83s p(95)=7.88s
-      { expected_response:true }...: avg=5.43s min=286.28ms med=4.44s max=59.93s p(90)=6.83s p(95)=7.88s
-    http_req_failed................: 0.03%  2 out of 6641
-    http_reqs......................: 6641   35.288383/s
+    http_req_duration..............: avg=3.41s min=82.32ms med=3.11s max=42.25s p(90)=3.97s p(95)=4.69s
+      { expected_response:true }...: avg=3.41s min=82.32ms med=3.11s max=42.25s p(90)=3.97s p(95)=4.69s
+    http_req_failed................: 0.00%  0 out of 10339
+    http_reqs......................: 10339  56.91716/s
 
     EXECUTION
-    dropped_iterations.............: 11360  60.363805/s
-    iteration_duration.............: avg=5.45s min=289.27ms med=4.44s max=1m0s   p(90)=6.85s p(95)=7.89s
-    iterations.....................: 6641   35.288383/s
-    vus............................: 28     min=28        max=200
-    vus_max........................: 200    min=55        max=200
+    dropped_iterations.............: 7661   42.17452/s
+    iteration_duration.............: avg=3.41s min=82.71ms med=3.11s max=42.29s p(90)=3.99s p(95)=4.69s
+    iterations.....................: 10339  56.91716/s
+    vus............................: 97     min=60         max=200
+    vus_max........................: 200    min=60         max=200
 
     NETWORK
-    data_received..................: 2.7 MB 14 kB/s
-    data_sent......................: 950 kB 5.0 kB/s
+    data_received..................: 4.2 MB 23 kB/s
+    data_sent......................: 1.5 MB 8.1 kB/s
 
 
 
-time="2026-12-14T08:49:26Z" level=error msg="thresholds on metrics 'http_req_duration' have been crossed"
+time="2026-12-14T10:09:18Z" level=error msg="thresholds on metrics 'http_req_duration' have been crossed"

@@ -85,6 +85,13 @@ class Shooter:
         except Exception:
             pass
         time.sleep(wait)
+        if grafana:
+            # VM chargee : on attend que Grafana ait fini ses requetes (bouton "Cancel" absent)
+            for _ in range(60):
+                if self.page.get_by_role("button", name="Cancel").count() == 0:
+                    break
+                time.sleep(1)
+            time.sleep(2)
         if scroll:
             self.page.mouse.wheel(0, scroll)
             time.sleep(2)

@@ -22,8 +22,8 @@ PROM_URL="http://127.0.0.1:${PROMETHEUS_HOST_PORT:-9090}"
 NETWORK="lab14-monitoring-net"
 K6_IMAGE="grafana/k6:2.4.0"
 
-# python3 sous Linux/macOS, python sous Windows
-PY="$(command -v python3 || command -v python)"
+# python3 sous Linux/macOS, python sous Windows (python3 y est parfois un faux raccourci du Store)
+if python3 -c "" > /dev/null 2>&1; then PY=python3; else PY=python; fi
 obs() { "$PY" "$SCRIPTS_DIR/obs.py" "$@"; }
 
 # chemin utilisable par "docker run -v" (Git Bash sous Windows a besoin du format C:/...)

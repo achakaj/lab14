@@ -4,7 +4,8 @@
 set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT_DIR"
-PY="$(command -v python3 || command -v python)"
+# python3 sous Linux/macOS, python sous Windows (python3 y est parfois un faux raccourci du Store)
+if python3 -c "" > /dev/null 2>&1; then PY=python3; else PY=python; fi
 rm -f lab14.zip
 
 "$PY" - <<'PYEOF'

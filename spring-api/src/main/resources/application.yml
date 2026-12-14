@@ -53,6 +53,10 @@ management:
     sampling:
       # 100 % des requetes tracees dans le lab (en production on echantillonne beaucoup moins)
       probability: ${TRACING_SAMPLING_PROBABILITY:1.0}
+  opentelemetry:
+    resource-attributes:
+      # nom du service dans Tempo (meme nom que le conteneur)
+      "[service.name]": spring-backend
   # l'export OTLP n'est active que si MANAGEMENT_OTLP_TRACING_ENDPOINT est fourni
   # (Docker : http://tempo:4318/v1/traces), pas de valeur par defaut ici
 

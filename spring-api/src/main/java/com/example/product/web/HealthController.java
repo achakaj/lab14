@@ -13,7 +13,7 @@ import java.util.Map;
 @Tag(name = "Health", description = "Etat du service (public)")
 public class HealthController {
 
-    @GetMapping("/health")
+    @GetMapping({"/health", "/api/health"})
     @Operation(summary = "Etat de l'API", description = "Public, sans cle API", operationId = "health")
     @ApiResponse(responseCode = "200", description = "API disponible")
     public Map<String, String> health() {

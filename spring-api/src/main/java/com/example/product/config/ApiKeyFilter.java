@@ -27,6 +27,10 @@ public class ApiKeyFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getRequestURI().substring(request.getContextPath().length());
+        // /api/health reste public (healthchecks, contrat du lab 14)
+        if (path.equals("/api/health")) {
+            return true;
+        }
         return !(path.equals("/api") || path.startsWith("/api/"));
     }
 

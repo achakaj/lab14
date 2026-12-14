@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Image de l'API Spring Boot (Lab 11), build multi-stage.
+# Image de l API Spring Boot (Lab 11, instrumentee pour le lab 14), build multi-stage.
 
 # ---- Etape 1 : compilation avec le wrapper Maven ----
 FROM eclipse-temurin:21-jdk-alpine AS build

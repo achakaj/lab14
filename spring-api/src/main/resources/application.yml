@@ -1,0 +1,65 @@
+# Configuration commune (les profils dev et prod sont dans application-*.properties)
+spring:
+  application:
+    name: product-api-spring
+  profiles:
+    # profil dev par defaut (MySQL local), surcharge par SPRING_PROFILES_ACTIVE
+    default: dev
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: update
+
+server:
+  port: ${PORT:8080}
+
+# cle API (exercice 2 du lab 11), lue depuis la variable d'environnement API_KEY
+api:
+  key: ${API_KEY:}
+
+# lab 14 : endpoints de debug (scenario erreur 500), desactives par defaut
+app:
+  debug-endpoints:
+    enabled: ${ENABLE_DEBUG_ENDPOINTS:false}
+  # jeton optionnel pour /actuator/prometheus (vide = ouvert dans le reseau Docker)
+  metrics-token: ${METRICS_TOKEN:}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    operationsSorter: method
+  api-docs:
+    path: /v3/api-docs
+
+management:
+  endpoints:
+    web:
+      exposure:
+        # uniquement ce qui sert au monitoring
+        include: health,metrics,prometheus
+  endpoint:
+    health:
+      # jamais de details (base, disque...) pour un appel anonyme
+      show-details: never
+  metrics:
+    tags:
+      # tag present sur toutes les metriques, utilise dans les dashboards
+      application: spring-backend-api
+    distribution:
+      # buckets d'histogramme : sans eux histogram_quantile() n'a pas de donnees
+      percentiles-histogram:
+        http.server.requests: true
+  tracing:
+    sampling:
+      # 100 % des requetes tracees dans le lab (en production on echantillonne beaucoup moins)
+      probability: ${TRACING_SAMPLING_PROBABILITY:1.0}
+  # l'export OTLP n'est active que si MANAGEMENT_OTLP_TRACING_ENDPOINT est fourni
+  # (Docker : http://tempo:4318/v1/traces), pas de valeur par defaut ici
+
+logging:
+  level:
+    root: INFO
+  structured:
+    format:
+      # logs JSON au format ECS sur la console (Spring Boot 3.4+)
+      console: ecs

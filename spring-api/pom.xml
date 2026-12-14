@@ -14,7 +14,7 @@
 	<!-- version 1.0 : le jar s'appelle product-api-spring-1.0.jar -->
 	<version>1.0</version>
 	<name>product-api-spring</name>
-	<description>API produits Spring Boot (Lab 11)</description>
+	<description>API produits Spring Boot (Lab 11, instrumentee pour le lab 14)</description>
 
 	<properties>
 		<java.version>21</java.version>
@@ -38,6 +38,20 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-actuator</artifactId>
+		</dependency>
+		<!-- lab 14 : metriques au format Prometheus sur /actuator/prometheus (version geree par le BOM Boot) -->
+		<dependency>
+			<groupId>io.micrometer</groupId>
+			<artifactId>micrometer-registry-prometheus</artifactId>
+		</dependency>
+		<!-- lab 14 : traces OpenTelemetry via Micrometer Tracing, export OTLP vers Tempo -->
+		<dependency>
+			<groupId>io.micrometer</groupId>
+			<artifactId>micrometer-tracing-bridge-otel</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>io.opentelemetry</groupId>
+			<artifactId>opentelemetry-exporter-otlp</artifactId>
 		</dependency>
 		<dependency>
 			<groupId>org.springdoc</groupId>

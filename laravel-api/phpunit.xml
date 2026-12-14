@@ -32,5 +32,8 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <env name="PROMETHEUS_STORAGE" value="memory"/>
+        <env name="METRICS_TOKEN" value=""/>
+        <env name="ENABLE_DEBUG_ENDPOINTS" value="false"/>
     </php>
 </phpunit>

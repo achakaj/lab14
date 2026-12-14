@@ -101,6 +101,7 @@ return [
             'handler_with' => [
                 'stream' => 'php://stderr',
             ],
+            // lab 14 : LOG_STDERR_FORMATTER=App\Logging\JsonLineFormatter dans Docker (une ligne JSON par evenement)
             'formatter' => env('LOG_STDERR_FORMATTER'),
             'processors' => [PsrLogMessageProcessor::class],
         ],

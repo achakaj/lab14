@@ -1,33 +1,36 @@
 # syntax=docker/dockerfile:1
-# Images de l'API Laravel (Lab 11) : un seul Dockerfile avec deux cibles finales
-#   docker build --target app   -> PHP-FPM (code + vendor, sans fichiers de dev)
-#   docker build --target nginx -> Nginx qui sert public/ et passe le PHP a PHP-FPM
-# Le lab utilisait php:8.2 ; le lock est resolu pour PHP 8.3 (Laravel 12, voir README).
+# Image de l'API Laravel pour le lab 14 : PHP-FPM + nginx dans UN conteneur (laravel-backend),
+# nginx ecoute sur 8000 dans le reseau Docker (cible Prometheus laravel-backend:8000).
+# PHP 8.3 car le composer.lock est resolu pour 8.3 (voir README du lab 11).
 
-# ---- Base commune : PHP-FPM alpine + extensions ----
+# ---- Base : PHP-FPM alpine + extensions (pdo_mysql, opcache, apcu) + nginx ----
 FROM php:8.3-fpm-alpine AS base
-RUN docker-php-ext-install pdo_mysql opcache \
- && rm -rf /tmp/* /usr/src/php*
-# reglages opcache pour la production
+# APCu : stockage partage entre les workers FPM pour les compteurs Prometheus
+RUN apk add --no-cache nginx \
+ && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS \
+ && docker-php-ext-install pdo_mysql opcache \
+ && pecl install apcu \
+ && docker-php-ext-enable apcu \
+ && apk del .build-deps \
+ && rm -rf /tmp/* /usr/src/php* /var/cache/apk/*
 RUN { \
       echo 'opcache.enable=1'; \
       echo 'opcache.validate_timestamps=0'; \
       echo 'opcache.memory_consumption=64'; \
       echo 'opcache.max_accelerated_files=10000'; \
     } > /usr/local/etc/php/conf.d/opcache-prod.ini
+COPY docker/php/apcu.ini /usr/local/etc/php/conf.d/zz-apcu.ini
+COPY docker/php/zz-lab14.conf /usr/local/etc/php-fpm.d/zz-lab14.conf
+COPY docker/nginx/nginx.conf /etc/nginx/nginx.conf
 WORKDIR /var/www
 
 # ---- Etape de build : dependances Composer ----
 FROM base AS vendor
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
-# d'abord composer.json/lock (cache), sans scripts ni autoloader car le code n'est pas encore la
 COPY composer.json composer.lock ./
 RUN composer install --no-dev --no-scripts --no-autoloader --no-interaction --prefer-dist \
  && composer clear-cache
-# ensuite le code (tests, .git, node_modules... exclus par .dockerignore)
 COPY . .
-# exercice 3 : on retire tests, docker/, logs, les sources de swagger-ui (seul dist/ sert)
-# et les source maps / .md de vendor
 RUN composer dump-autoload --optimize --classmap-authoritative --no-dev \
  && php artisan package:discover --ansi \
  && php artisan l5-swagger:generate \
@@ -35,28 +38,14 @@ RUN composer dump-autoload --optimize --classmap-authoritative --no-dev \
  && find vendor/swagger-api/swagger-ui -mindepth 1 -maxdepth 1 ! -name dist -exec rm -rf {} + \
  && find vendor -type f \( -name '*.map' -o -name '*.md' \) -delete
 
-# ---- Cible PHP-FPM ----
+# ---- Image finale ----
 FROM base AS app
 COPY --from=vendor --chown=www-data:www-data /var/www /var/www
 COPY --chmod=755 docker/entrypoint.sh /usr/local/bin/entrypoint
-# storage et bootstrap/cache doivent etre inscriptibles par www-data
 RUN chmod -R ug+rwX storage bootstrap/cache
+# nginx et PHP-FPM tournent tous les deux en www-data (non root)
 USER www-data
-EXPOSE 9000
-# FPM ecoute seulement apres les migrations (voir entrypoint)
-HEALTHCHECK --interval=10s --timeout=3s --start-period=30s --retries=5 \
-  CMD ["php", "-r", "exit(@fsockopen('127.0.0.1', 9000) ? 0 : 1);"]
+EXPOSE 8000
+HEALTHCHECK --interval=10s --timeout=3s --start-period=40s --retries=5 \
+  CMD ["wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8000/health"]
 ENTRYPOINT ["entrypoint"]
-CMD ["php-fpm", "-F"]
-
-# ---- Cible Nginx ----
-FROM nginx:1.29-alpine AS nginx
-# le template est passe a envsubst au demarrage (PHP_FPM_HOST)
-ENV PHP_FPM_HOST=php-fpm
-COPY docker/nginx/default.conf.template /etc/nginx/templates/default.conf.template
-# Nginx doit pouvoir lire public/ (fichiers statiques et index.php)
-COPY --from=vendor /var/www/public /var/www/public
-EXPOSE 80
-# nginx:alpine n'a pas curl : wget de busybox
-HEALTHCHECK --interval=10s --timeout=3s --start-period=20s --retries=5 \
-  CMD ["wget", "-q", "-O", "/dev/null", "http://127.0.0.1/health"]

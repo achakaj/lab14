@@ -38,4 +38,16 @@ return [
     // cle API de l'exercice 2 (jamais en dur dans le code)
     'api_key' => env('API_KEY', ''),
 
+    // lab 14 : jeton optionnel pour /metrics (vide = ouvert dans le reseau Docker)
+    'metrics_token' => env('METRICS_TOKEN', ''),
+
+    // lab 14 : stockage des metriques Prometheus (apcu partage entre workers FPM, memory pour les tests)
+    'prometheus_storage' => env('PROMETHEUS_STORAGE', 'apcu'),
+
+    // lab 14 : endpoints de debug (scenario erreur 500), jamais en production
+    'debug_endpoints' => (bool) env('ENABLE_DEBUG_ENDPOINTS', false),
+
+    // lab 14 : page de statut PHP-FPM servie par nginx en local (127.0.0.1 seulement)
+    'fpm_status_url' => env('FPM_STATUS_URL', ''),
+
 ];

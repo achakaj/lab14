@@ -1,6 +1,8 @@
 <?php
 
+use App\Http\Controllers\MetricsController;
 use App\Http\Middleware\ApiKeyMiddleware;
+use App\Http\Middleware\ObserveRequests;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -20,10 +22,15 @@ return Application::configure(basePath: dirname(__DIR__))
         then: function () {
             // /health public, hors groupe web (pas de session) et hors cle API
             Route::get('/health', fn () => response()->json(['status' => 'UP']))->name('health');
+            Route::get('/api/health', fn () => response()->json(['status' => 'UP']))->name('api.health');
+            // lab 14 : /metrics hors cle API et hors groupe web (pas de session, pas de CSRF)
+            Route::get('/metrics', MetricsController::class)->name('metrics');
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias(['api.key' => ApiKeyMiddleware::class]);
+        // lab 14 : metriques + log JSON de chaque requete (middleware global)
+        $middleware->append(ObserveRequests::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // toujours du JSON sur api/*, meme sans en-tete Accept

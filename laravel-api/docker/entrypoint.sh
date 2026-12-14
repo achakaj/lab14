@@ -1,5 +1,6 @@
 #!/bin/sh
-# Demarrage du conteneur PHP-FPM : attend MySQL, migre, puis lance FPM
+# Demarrage du conteneur laravel-backend : attend MySQL, migre, met en cache,
+# lance nginx en arriere-plan puis PHP-FPM au premier plan (PID 1 du conteneur).
 set -e
 
 if [ -z "$APP_KEY" ]; then
@@ -28,10 +29,11 @@ until php -r '
 done
 
 php artisan migrate --force
-# seeder idempotent (ne fait rien si la table contient deja des produits)
 php artisan db:seed --force
-# caches de config et de routes (il n'existe pas de commande env:cache)
 php artisan config:cache
 php artisan route:cache
 
-exec "$@"
+# nginx (se met en arriere-plan tout seul), erreurs sur stderr
+nginx
+# PHP-FPM au premier plan : si FPM s'arrete, le conteneur s'arrete
+exec php-fpm -F

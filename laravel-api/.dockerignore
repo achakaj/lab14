@@ -18,7 +18,6 @@ storage/api-docs/*
 bootstrap/cache/*.php
 Dockerfile
 .dockerignore
-docker/Dockerfile.before*
 openapi.yaml
 laravel-openapi.yaml
 README.md
